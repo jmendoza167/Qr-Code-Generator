@@ -30,6 +30,35 @@ const META_KEYS = ['version', 'ecc', 'mask', 'errorsCorrected', 'encoding', 'eci
 
 const finding = (id, severity, title, detail, where = 'payload') => ({ id, severity, title, detail, where });
 
+/** Redirect services ("google.com/url?q=...") pass the real target as a parameter. */
+const MAX_REDIRECT_DEPTH = 3;
+const MAX_REDIRECT_TARGETS = 20;
+const REDIRECT_TARGET_RE = /^(?:https?:\/\/|www\.)/i;
+
+/**
+ * The URL checks for `raw`, plus the same checks for every link found in its
+ * query parameters, a few levels deep. Bounded: at most MAX_REDIRECT_TARGETS
+ * nested links in total, however the payload is built.
+ */
+function inspectUrlAndRedirects(raw, where, budget = { left: MAX_REDIRECT_TARGETS }, depth = 0) {
+  const findings = inspectUrl(raw, where);
+  if (depth >= MAX_REDIRECT_DEPTH) return findings;
+  let params;
+  try {
+    params = new URL(/^www\./i.test(raw) ? `https://${raw}` : raw).searchParams;
+  } catch {
+    return findings;
+  }
+  for (const value of params.values()) {
+    if (budget.left <= 0) break;
+    if (!REDIRECT_TARGET_RE.test(value)) continue;
+    budget.left--;
+    const target = /^www\./i.test(value) ? `https://${value}` : value;
+    findings.push(...inspectUrlAndRedirects(target, 'redirect target', budget, depth + 1));
+  }
+  return findings;
+}
+
 /** @param {Array<{id: string, severity: string}>} findings */
 export function verdictFor(findings) {
   let max = 0;
@@ -113,13 +142,14 @@ export function inspectPayload(text, meta = {}) {
   if (typeof text !== 'string') throw new TypeError('text must be a string');
   const payload = classifyPayload(text);
   const findings = [...inspectText(text)];
+  const redirectBudget = { left: MAX_REDIRECT_TARGETS }; // shared by every link in the payload
 
   switch (payload.type) {
     case 'url':
       if (payload.noScheme) {
         findings.push(finding('url-no-scheme', 'low', 'Web address without a scheme', 'The scanning app decides how to open it; most treat it as a link.'));
       }
-      findings.push(...inspectUrl(payload.urlText, 'payload'));
+      findings.push(...inspectUrlAndRedirects(payload.urlText, 'payload', redirectBudget));
       break;
     case 'wifi':
       findings.push(...wifiFindings(payload.wifi));
@@ -166,7 +196,7 @@ export function inspectPayload(text, meta = {}) {
   }
 
   for (const { url, where } of payload.embeddedUrls) {
-    findings.push(...inspectUrl(/^www\./i.test(url) ? `https://${url}` : url, where));
+    findings.push(...inspectUrlAndRedirects(/^www\./i.test(url) ? `https://${url}` : url, where, redirectBudget));
   }
   findings.push(...metaFindings(meta));
 

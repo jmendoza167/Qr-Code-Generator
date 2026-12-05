@@ -304,3 +304,24 @@ describe('links inside location and phone codes', () => {
     assert.deepEqual(ids('geo:40.4168,-3.7038?q=Puerta del Sol'), []);
   });
 });
+
+describe('links passed through a redirect', () => {
+  const where = (text, id) => inspectPayload(text).findings.find((f) => f.id === id)?.where;
+
+  test('a link inside a query parameter gets the URL checks too', () => {
+    assert.equal(severity('https://www.google.com/url?q=https://paypa1.com/login', 'brand-lookalike'), 'high');
+    assert.equal(where('https://www.google.com/url?q=https://paypa1.com/login', 'brand-lookalike'), 'redirect target');
+    assert.equal(severity('https://t.example/r?to=http%3A%2F%2F192.168.1.1%2Fx', 'url-ip-host'), 'medium');
+    assert.equal(severity('Menu: https://x.example/go?u=www.paypa1.com', 'brand-lookalike'), 'high');
+  });
+
+  test('a link nested two redirects deep is found', () => {
+    const inner = encodeURIComponent('https://b.example/?u=https://paypa1.com');
+    assert.equal(severity(`https://a.example/?u=${inner}`, 'brand-lookalike'), 'high');
+  });
+
+  test('ordinary parameters add nothing', () => {
+    assert.deepEqual(ids('https://example.com/?next=%2Fhome&lang=en'), []);
+    assert.deepEqual(ids('https://www.google.com/url?q=https://example.com/'), []);
+  });
+});
