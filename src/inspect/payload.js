@@ -151,7 +151,10 @@ export function classifyPayload(text) {
         const address = value.trim();
         const scheme = address.match(SCHEME_RE)?.[1].toLowerCase();
         if (DANGEROUS_SCHEMES.includes(scheme)) embeddedUrls.push({ url: address, where: 'vCard URL' });
-        else if (!/^www\./i.test(address) && BARE_DOMAIN_RE.test(address)) embeddedUrls.push({ url: `https://${address}`, where: 'vCard URL' });
+        // The field is always a URL, so without a scheme ("example.com:80" has none) it only needs a dot to be one.
+        else if ((!scheme || scheme.includes('.')) && address.includes('.') && !/^www\./i.test(address)) {
+          embeddedUrls.push({ url: `https://${address}`, where: 'vCard URL' });
+        }
       }
       embeddedUrls.push(...extractUrls(value, `vCard ${name}`, MAX_EMBEDDED_URLS - embeddedUrls.length));
     }

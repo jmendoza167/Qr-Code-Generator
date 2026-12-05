@@ -206,6 +206,9 @@ describe('links that used to slip past the URL checks', () => {
     assert.equal(severity(card('URL:paypa1.com'), 'brand-lookalike'), 'high');
     assert.equal(severity(card('item1.URL;type=pref:paypa1.com/login'), 'brand-lookalike'), 'high');
     assert.equal(severity(card('URL:javascript:alert(1)'), 'url-dangerous-scheme'), 'high');
+    assert.equal(severity(card('URL:paypa1.com/a b'), 'brand-lookalike'), 'high');
+    assert.equal(severity(card('URL:paypal.com@evil.example/'), 'url-credentials'), 'high');
+    assert.equal(severity(card('URL:paypal.com:80@evil.example/'), 'url-credentials'), 'high');
     assert.deepEqual(ids(card('URL:example.com')), []);
   });
 
