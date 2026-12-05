@@ -292,3 +292,15 @@ describe('IP addresses and network paths without a scheme', () => {
     assert.equal(severity('C:\\Users\\Public', 'network-share'), undefined);
   });
 });
+
+describe('links inside location and phone codes', () => {
+  test('a link in a geo: or tel: code gets the URL checks', () => {
+    assert.equal(severity('geo:0,0?q=https://paypa1.com/login', 'brand-lookalike'), 'high');
+    assert.equal(severity('tel:+15551234?x=https://paypa1.com', 'brand-lookalike'), 'high');
+    assert.equal(inspectPayload('geo:0,0?q=www.paypa1.com').findings.find((f) => f.id === 'brand-lookalike')?.where, 'geo: link');
+  });
+
+  test('an ordinary location with a place name has no findings', () => {
+    assert.deepEqual(ids('geo:40.4168,-3.7038?q=Puerta del Sol'), []);
+  });
+});

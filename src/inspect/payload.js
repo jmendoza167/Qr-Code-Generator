@@ -204,12 +204,15 @@ export function classifyPayload(text) {
       const email = parseEmail(trimmed, scheme);
       return { ...base, type: 'email', scheme, email, embeddedUrls: extractUrls(`${email.subject} ${email.body}`, 'email body') };
     }
-    if (scheme === 'tel') return { ...base, type: 'phone', scheme, phone: parsePhone(trimmed, scheme) };
+    if (scheme === 'tel') {
+      return { ...base, type: 'phone', scheme, phone: parsePhone(trimmed, scheme), embeddedUrls: extractUrls(trimmed, 'tel: link') };
+    }
     if (scheme === 'sms' || scheme === 'smsto' || scheme === 'mms') {
       const sms = parseSms(trimmed, scheme);
       return { ...base, type: 'sms', scheme, sms, embeddedUrls: extractUrls(sms.body, 'SMS body') };
     }
-    if (scheme === 'geo') return { ...base, type: 'geo', scheme };
+    // Map apps search for the "q=" text, and some open a link found there.
+    if (scheme === 'geo') return { ...base, type: 'geo', scheme, embeddedUrls: extractUrls(trimmed, 'geo: link') };
     if (scheme === 'smb') {
       const host = trimmed.slice(scheme.length + 1).replace(/^\/\//, '').split(/[/?#]/)[0];
       return { ...base, type: 'scheme', scheme, share: { host }, embeddedUrls: extractUrls(trimmed, 'smb: link') };
