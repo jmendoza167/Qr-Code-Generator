@@ -11,7 +11,7 @@
  *     in a single <path> of merged horizontal runs, rendered with crisp
  *     edges. This output is byte-for-byte what v1 produced.
  *   - styled: primitives from style.js, drawn as one data path and one
- *     finder path (even-odd so the finder frames have holes), with an
+ *     finder path (even-odd so finder and alignment frames have holes), with an
  *     optional gradient definition.
  */
 import { parseColor, checkRenderOptions } from './color.js';
@@ -123,7 +123,7 @@ function renderStyled(matrix, scale, margin, style, logo) {
   const lines = [open];
   if (style.gradient) lines.push(gradientDefs(style.gradient, gradientBox(matrix.length, margin)));
   lines.push(background(style.bg));
-  lines.push(`  <path fill="${dataFill}" d="${dataPath}"/>`);
+  lines.push(`  <path fill="${dataFill}" d="${dataPath}" fill-rule="evenodd"/>`);
   if (finderPath) lines.push(`  <path fill="${finderFill}" fill-rule="evenodd" d="${finderPath}"/>`);
   if (logo) lines.push(...logoMarkup(logo, margin));
   lines.push(`</svg>`, ``);

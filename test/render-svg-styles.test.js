@@ -81,3 +81,11 @@ describe('renderSvg with styles', () => {
     assert.throws(() => renderSvg(qr.matrix, { gradient: 'red,blue' }), RangeError);
   });
 });
+
+test('the light ring of an alignment pattern is a hole in the data path', () => {
+  const svg = renderSvg(encode('test', { version: 2 }).matrix, { shape: 'dots', margin: 0 });
+  // Both contours of a ring wind the same way, so only even-odd leaves the hole.
+  const paths = svg.match(/<path [^>]*>/g);
+  assert.equal(paths.length, 2);
+  for (const path of paths) assert.match(path, /fill-rule="evenodd"/);
+});

@@ -11,6 +11,7 @@ import {
 } from '../src/render/logo.js';
 import { createMatrix } from '../src/core/matrix.js';
 import { encode } from '../src/core/qr.js';
+import { readMatrix } from '../src/decode/read-matrix.js';
 
 /** Text that lands on a given version at level H. */
 function matrixForVersion(version) {
@@ -178,4 +179,30 @@ describe('encodeWithLogo: picks a version with room for the full-size logo', () 
     assert.equal(qr.ecc, 'H');
     assert.equal(qr.mask, 3);
   });
+});
+
+test('logo clearing stays within each Reed-Solomon block budget', () => {
+  for (const [length, version, sizePercent, padding, aspect] of [
+    [10, 2, 30, 1, 0.5],
+    [25, 4, 30, 2, 1],
+    [25, 4, 20, 4, 1],
+  ]) {
+    const text = 'a'.repeat(length);
+    const qr = encode(text, { version, ecc: 'H' });
+    const plan = planLogo(qr.matrix, { sizePercent, padding, aspect });
+    assert.equal(readMatrix(plan.matrix).text, text);
+    assert.match(plan.warnings[0], /error correction/);
+  }
+  const text = 'a'.repeat(50);
+  assert.equal(readMatrix(encodeWithLogo(text, { sizePercent: 20, padding: 8 }).plan.matrix).text, text);
+  assert.throws(() => encodeWithLogo('test', { version: 3, padding: 5 }), NoRoomForLogoError);
+});
+
+test('logo placement respects the maximum and forced encoding versions', () => {
+  for (const bounds of [{ maxVersion: 2 }, { version: 2 }]) {
+    const { qr, plan } = encodeWithLogo('hello world', { sizePercent: 30, ...bounds });
+    assert.equal(qr.version, 2);
+    assert.equal(readMatrix(plan.matrix).text, 'hello world');
+    assert.ok(plan.warnings.length > 0);
+  }
 });

@@ -109,8 +109,10 @@ function tooLong(count, mode, version, ecc) {
 export function buildDataCodewords(text, mode, version, ecc) {
   const level = getEccLevel(ecc);
   const capacityBits = getDataCodewords(version, level.name) * 8;
+  // Checked before encoding: a long text may not even fit in the character count field.
+  const count = getUnitCount(text, mode);
+  if (getSegmentBitLength(mode, count, version) > capacityBits) throw tooLong(count, mode, version, level.name);
   const bits = encodeData(text, mode, version);
-  if (bits.length > capacityBits) throw tooLong(getUnitCount(text, mode), mode, version, level.name);
 
   bits.append(0, Math.min(4, capacityBits - bits.length)); // terminator
   bits.append(0, (8 - (bits.length % 8)) % 8); // byte-align

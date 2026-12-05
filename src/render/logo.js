@@ -3,12 +3,8 @@
  * the result (a box to draw the image in, and a matrix with the modules
  * behind it cleared).
  *
- * Why clearing is safe: at error correction level H a reader can rebuild
- * up to 30% of the codewords. A logo of 30% of the width with one module of
- * padding covers roughly 10% of the modules, well inside that budget. What
- * error correction cannot repair is a missing finder, timing or alignment
- * pattern, so those are never covered: the area shrinks until it is clear
- * of all function modules.
+ * The area shrinks until it avoids protected function modules and touches
+ * no more codewords in each block than its error correction can repair.
  *
  * One exception: many versions (7-13, 21, 23, 25, 27, 35, 38, 40) have an
  * alignment pattern exactly in the centre of the symbol, where a centred
@@ -16,16 +12,17 @@
  * bottom-right corner to correct perspective, never the central ones, so
  * that single pattern may be covered; the plan says so in its notes.
  */
-import { createMatrix } from '../core/matrix.js';
-import { getSize } from '../core/version.js';
+import { createMatrix, dataModulePositions, formatInfoPositions } from '../core/matrix.js';
+import { getBlockLayout, getSize, MAX_VERSION } from '../core/version.js';
 import { ALIGNMENT_POSITIONS } from '../core/tables.js';
 import { encode } from '../core/qr.js';
+import { decodeFormat } from '../decode/format.js';
 
 export const DEFAULT_LOGO_SIZE = 20; // percent of the symbol width
 export const MAX_LOGO_SIZE = 30;
 export const DEFAULT_LOGO_PADDING = 1; // modules
 
-/** Thrown when even a one-module logo would cover a function pattern. */
+/** Thrown when a centred logo cannot fit within the placement limits. */
 export class NoRoomForLogoError extends RangeError {
   constructor(message) {
     super(message);
@@ -54,8 +51,7 @@ export function hasCentreAlignmentPattern(version) {
  * Function modules a logo must never cover: everything createMatrix()
  * reserves, minus the 5x5 alignment pattern on the centre (if any).
  */
-export function protectedModules(version) {
-  const { isFunction } = createMatrix(version);
+export function protectedModules(version, { isFunction } = createMatrix(version)) {
   const p = centreAlignmentPattern(version);
   if (p !== null) {
     for (let r = p - 2; r <= p + 2; r++) {
@@ -81,7 +77,7 @@ export function protectedModules(version) {
  *   warnings: string[],                                      e.g. the logo had to shrink
  *   notes: string[]                                          e.g. the centre alignment pattern is covered
  * }}
- * @throws {NoRoomForLogoError} when a centred logo cannot avoid the protected patterns
+ * @throws {NoRoomForLogoError} when a centred logo cannot fit within the placement limits
  */
 export function planLogo(matrix, { sizePercent = DEFAULT_LOGO_SIZE, padding = DEFAULT_LOGO_PADDING, aspect = 1 } = {}) {
   if (!(typeof sizePercent === 'number' && sizePercent > 0 && sizePercent <= MAX_LOGO_SIZE)) {
@@ -93,25 +89,48 @@ export function planLogo(matrix, { sizePercent = DEFAULT_LOGO_SIZE, padding = DE
   const size = matrix.length;
   const version = (size - 17) / 4;
   if (!Number.isInteger(version) || version < 1 || version > 40) throw new RangeError('matrix is not a QR symbol');
-  const isProtected = protectedModules(version);
+  const template = createMatrix(version);
+  const formatPositions = formatInfoPositions(size);
+  const readings = [0, 1].map((copy) => formatPositions.reduce((bits, pair, i) => {
+    const [r, c] = pair[copy];
+    return bits | (matrix[r][c] ? 1 << i : 0);
+  }, 0));
+  const layout = getBlockLayout(version, decodeFormat(readings).ecc);
+  const codewords = Array.from({ length: size }, () => new Int16Array(size).fill(-1));
+  let bit = 0;
+  for (const [r, c] of dataModulePositions(template)) {
+    if (bit === layout.totalCodewords * 8) break;
+    codewords[r][c] = bit++ >> 3;
+  }
+  const isProtected = protectedModules(version, template);
 
   // Candidate sizes for the larger side: the request, then whole modules downwards.
   const requested = (size * sizePercent) / 100;
   const candidates = [requested];
   for (let n = Math.floor(requested - 1e-9); n >= 1; n--) candidates.push(n);
 
+  let limitedByEcc = false;
+  let limitedByPatterns = false;
   for (const longSide of candidates) {
     const w = aspect >= 1 ? longSide : longSide * aspect;
     const h = aspect >= 1 ? longSide / aspect : longSide;
     const area = centredArea(size, w, h, padding);
-    if (!area || overlapsFunction(area, isProtected)) continue;
+    if (!area || overlapsFunction(area, isProtected)) {
+      limitedByPatterns = true;
+      continue;
+    }
+    if (!withinCorrectionBudget(area, codewords, layout)) {
+      limitedByEcc = true;
+      continue;
+    }
 
     const effective = round4((longSide / size) * 100);
     const warnings = [];
     if (longSide < requested - 1e-9) {
-      warnings.push(
-        `Logo reduced from ${sizePercent}% to ${Math.round(effective * 10) / 10}% of the code width so it does not cover the finder, alignment or timing patterns`,
-      );
+      const reasons = [];
+      if (limitedByPatterns) reasons.push('avoid protected function patterns');
+      if (limitedByEcc) reasons.push('stay within the error correction budget');
+      warnings.push(`Logo reduced from ${sizePercent}% to ${Math.round(effective * 10) / 10}% of the code width to ${reasons.join(' and ')}`);
     }
     const notes = [];
     if (hasCentreAlignmentPattern(version)) {
@@ -154,6 +173,27 @@ function overlapsFunction(area, isFunction) {
   return false;
 }
 
+function withinCorrectionBudget(area, codewords, layout) {
+  const { numBlocks, ecPerBlock, group1, dataCodewords } = layout;
+  const shortDataEnd = numBlocks * group1.dataPerBlock;
+  const limit = Math.floor(ecPerBlock / 2);
+  const touched = new Set();
+  const counts = new Uint8Array(numBlocks);
+  for (let r = area.row; r < area.row + area.rows; r++) {
+    for (let c = area.col; c < area.col + area.cols; c++) {
+      const word = codewords[r][c];
+      if (word < 0 || touched.has(word)) continue;
+      touched.add(word);
+      // Only long blocks participate in the final data column.
+      const block = word < shortDataEnd ? word % numBlocks
+        : word < dataCodewords ? group1.count + word - shortDataEnd
+        : (word - dataCodewords) % numBlocks;
+      if (++counts[block] > limit) return false;
+    }
+  }
+  return true;
+}
+
 /** Copy of the matrix with every module of the area set to light. */
 export function clearArea(matrix, area) {
   return matrix.map((row, r) =>
@@ -176,7 +216,7 @@ export function encodeWithLogo(text, { sizePercent, padding, aspect, maxExtraVer
   const options = { ...encodeOptions, ecc: 'H' };
   const base = encode(text, options);
   let best = null;
-  const last = Math.min(40, base.version + maxExtraVersions);
+  const last = options.version ?? Math.min(options.maxVersion ?? MAX_VERSION, base.version + maxExtraVersions);
   for (let version = base.version; version <= last; version++) {
     const qr = version === base.version ? base : encode(text, { ...options, version });
     let plan;

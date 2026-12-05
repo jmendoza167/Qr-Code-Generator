@@ -1,6 +1,7 @@
 // The hand-made examples gallery in docs/examples/: every PNG must be a QR
 // code that decodes to the content listed here, every SVG must be a
-// well-formed SVG document, and the folder must hold nothing else.
+// well-formed SVG document that decodes too, and the folder must hold
+// nothing else.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -71,6 +72,44 @@ function assertWellFormedSvg(source, label) {
   assert.ok(count > 0);
 }
 
+/**
+ * Draw a gallery SVG the way a browser would, honouring each path's fill
+ * rule. Handles what square-module output contains: <rect> elements and
+ * paths made of whole-module rectangles. The logo picture itself is left
+ * out; the white area behind it is drawn.
+ */
+function rasterizeSvg(svg, scale) {
+  const units = Number(svg.match(/viewBox="0 0 (\d+) \1"/)[1]);
+  const size = units * scale;
+  const data = new Uint8ClampedArray(size * size * 4).fill(255);
+  const paint = (covered, fill) => {
+    const rgb = [1, 3, 5].map((i) => parseInt(fill.slice(i, i + 2), 16));
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        if (covered(Math.floor(x / scale), Math.floor(y / scale))) data.set(rgb, (y * size + x) * 4);
+      }
+    }
+  };
+  for (const [, tag, attributes] of svg.matchAll(/<(rect|path) ([^>]*)\/>/g)) {
+    const attr = (name) => attributes.match(new RegExp(`(?:^| )${name}="([^"]*)"`))?.[1];
+    if (tag === 'rect') {
+      const [x, y, w, h] = ['x', 'y', 'width', 'height'].map((name) => Number(attr(name) ?? 0));
+      paint((col, row) => col >= x && col < x + w && row >= y && row < y + h, attr('fill'));
+      continue;
+    }
+    const rectangle = /M(\d+) (\d+)h(\d+)v(\d+)h-\d+z/g;
+    assert.equal(attr('d').replace(rectangle, ''), '', 'path holds only whole-module rectangles');
+    const layers = new Uint8Array(units * units); // how many rectangles cover each module
+    for (const match of attr('d').matchAll(rectangle)) {
+      const [x, y, w, h] = match.slice(1).map(Number);
+      for (let row = y; row < y + h; row++) for (let col = x; col < x + w; col++) layers[row * units + col]++;
+    }
+    const evenOdd = attr('fill-rule') === 'evenodd';
+    paint((col, row) => (evenOdd ? layers[row * units + col] % 2 === 1 : layers[row * units + col] > 0), attr('fill'));
+  }
+  return { data, size };
+}
+
 describe('docs/examples gallery (hand-made)', () => {
   test('contains exactly the listed QR images plus README.md', () => {
     assert.deepEqual([...images].sort(), Object.keys(EXPECTED).sort());
@@ -94,6 +133,13 @@ describe('docs/examples gallery (hand-made)', () => {
       assertWellFormedSvg(svg, file);
       assert.match(svg, /<rect width="\d+" height="\d+" fill="#[0-9a-f]{6}"\/>/, 'background rect');
       assert.match(svg, /<path fill="[^"]+" d="M/, 'module path');
+    });
+
+    test(`${file} decodes with jsQR to its expected content`, () => {
+      const { data, size } = rasterizeSvg(readFileSync(join(EXAMPLES_DIR, file), 'utf8'), 8);
+      const decoded = decodeRgba(data, size, size);
+      assert.ok(decoded, 'jsQR returned null');
+      assert.equal(decoded.data, EXPECTED[file]);
     });
   }
 

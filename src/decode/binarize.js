@@ -47,7 +47,7 @@ function globalThreshold(lum, bits) {
   for (let i = 0; i < lum.length; i++) if (lum[i] <= threshold) bits[i] = 1;
 }
 
-function hybridThreshold(lum, bits, width, height) {
+function hybridThreshold(lum, bits, width, height, minLuminance) {
   const subWidth = Math.ceil(width / BLOCK);
   const subHeight = Math.ceil(height / BLOCK);
   // Blocks at the right/bottom edge are shifted inwards so every block is a full 8x8.
@@ -93,7 +93,8 @@ function hybridThreshold(lum, bits, width, height) {
       for (let dy = -2; dy <= 2; dy++) {
         for (let dx = -2; dx <= 2; dx++) sum += blackPoints[(top + dy) * subWidth + left + dx];
       }
-      const threshold = sum / 25;
+      // Flat blocks can pull the threshold below even the darkest pixels.
+      const threshold = Math.max(minLuminance, sum / 25);
       const x0 = offsetX(bx);
       const y0 = offsetY(by);
       for (let y = y0; y < y0 + BLOCK; y++) {
@@ -117,7 +118,7 @@ export function binarize(image) {
   const { min, max } = range(lum);
   if (max - min <= MIN_DYNAMIC_RANGE) return { width, height, bits }; // flat image: nothing is dark
   if (width < MIN_HYBRID_SIZE || height < MIN_HYBRID_SIZE) globalThreshold(lum, bits);
-  else hybridThreshold(lum, bits, width, height);
+  else hybridThreshold(lum, bits, width, height, min);
   return { width, height, bits };
 }
 

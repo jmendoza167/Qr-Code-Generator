@@ -94,7 +94,17 @@ export function buildShapes(matrix, style) {
   const height = matrix.length;
   const width = matrix[0].length;
   const size = height;
-  const alignmentCentres = size >= 21 && (size - 17) % 4 === 0 ? getAlignmentCentres(size) : [];
+  const alignmentCentres = size >= 21 && (size - 17) % 4 === 0
+    ? getAlignmentCentres(size).filter(([r, c]) => {
+      // A logo may clear part or all of the pattern. Draw surviving modules individually.
+      for (let dr = -2; dr <= 2; dr++) {
+        for (let dc = -2; dc <= 2; dc++) {
+          if (Boolean(matrix[r + dr]?.[c + dc]) !== (Math.max(Math.abs(dr), Math.abs(dc)) !== 1)) return false;
+        }
+      }
+      return true;
+    })
+    : [];
   const inAlignment = (r, c) => alignmentCentres.some(([ar, ac]) => Math.abs(r - ar) <= 2 && Math.abs(c - ac) <= 2);
   const dark = (r, c) =>
     r >= 0 && r < height && c >= 0 && c < width && matrix[r][c] && !isFinderModule(size, r, c) && !inAlignment(r, c);

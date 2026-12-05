@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { BitBuffer } from '../src/core/bits.js';
 import { encodeData, chooseVersion, buildDataCodewords } from '../src/core/encoder.js';
 import { DataTooLongError } from '../src/core/errors.js';
+import { encode } from '../src/core/qr.js';
 
 describe('BitBuffer', () => {
   test('appends values MSB first and packs into bytes', () => {
@@ -115,4 +116,10 @@ describe('buildDataCodewords: terminator, bit padding, pad bytes', () => {
   test('refuses data that does not fit the given version', () => {
     assert.throws(() => buildDataCodewords('x'.repeat(18), 'byte', 1, 'L'), DataTooLongError);
   });
+});
+
+test('text too long for a forced version is a DataTooLongError even when the count field overflows', () => {
+  for (const [text, version] of [['a'.repeat(256), 1], ['1'.repeat(1024), 1], ['A'.repeat(512), 9]]) {
+    assert.throws(() => encode(text, { version }), (err) => err.name === 'DataTooLongError' && err.version === version);
+  }
 });
