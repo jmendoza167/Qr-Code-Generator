@@ -24,6 +24,12 @@ const BARE_DOMAIN_RE =
  * scheme: "paypal.com@evil.example/login". Phones open it as a link to
  * evil.example. The port or path is required, so an email address stays text.
  */
+/** An IPv4 address with a port or a path: "192.168.1.1/login". On its own it could be anything, so it stays text. */
+const BARE_IP_RE = /^\d{1,3}(?:\.\d{1,3}){3}(?::\d{1,5}(?:[/?#]\S*)?|[/?#]\S*)$/;
+/** A protocol-relative link, "//host/path": the same as https:// to anything that resolves it. */
+const PROTOCOL_RELATIVE_RE = /^\/\/[^\s/?#\\@]*\.[^\s/?#\\]*(?:[/?#]\S*)?$/;
+/** A Windows network path, "\\server\share": opening it connects to that server. */
+const UNC_PATH_RE = /^\\\\([^\s\\/]+)/;
 const BARE_USERINFO_RE =
   /^[^\s/?#@\\]+@(?:[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}-]{0,61}[\p{L}\p{M}\p{N}])?\.)+(?:xn--[a-z0-9-]{1,59}|\p{L}[\p{L}\p{M}]{1,62})(?::\d{1,5}(?:[/?#][^\s]*)?|[/?#][^\s]*)$/iu;
 /**
@@ -148,13 +154,14 @@ function parsePhone(text, scheme) {
  * @property {boolean} noScheme       for type 'url': true when the payload had no scheme
  * @property {{url: string, where: string}[]} embeddedUrls  URLs found inside bodies, vCard fields or free text
  * @property {Object|null} wifi, sms, email, phone
+ * @property {{host: string}|null} share  a Windows network path (\\server\share) or smb: link
  * @property {{name: string, value: string}[]|null} vcard
  */
 
 /** @returns {Payload} */
 export function classifyPayload(text) {
   const trimmed = text.trim();
-  const base = { type: 'text', scheme: null, urlText: null, noScheme: false, embeddedUrls: [], wifi: null, sms: null, email: null, phone: null, vcard: null };
+  const base = { type: 'text', scheme: null, urlText: null, noScheme: false, embeddedUrls: [], wifi: null, sms: null, email: null, phone: null, share: null, vcard: null };
 
   if (/^WIFI:/i.test(trimmed)) return { ...base, type: 'wifi', scheme: 'wifi', wifi: parseWifi(trimmed) };
   if (/^BEGIN:VCARD/i.test(trimmed)) {
@@ -182,7 +189,12 @@ export function classifyPayload(text) {
   // A real scheme ("mailto:a@b.co?x") has no dot; "paypal.com:443@evil.example/" only looks like one.
   const leading = trimmed.match(SCHEME_RE)?.[1];
   const hasScheme = leading !== undefined && !leading.includes('.');
-  if (BARE_DOMAIN_RE.test(trimmed) || (!hasScheme && BARE_USERINFO_RE.test(trimmed))) return { ...base, type: 'url', noScheme: true, urlText: `https://${trimmed}` };
+  if (BARE_DOMAIN_RE.test(trimmed) || BARE_IP_RE.test(trimmed) || (!hasScheme && BARE_USERINFO_RE.test(trimmed))) {
+    return { ...base, type: 'url', noScheme: true, urlText: `https://${trimmed}` };
+  }
+  if (PROTOCOL_RELATIVE_RE.test(trimmed)) return { ...base, type: 'url', noScheme: true, urlText: `https:${trimmed}` };
+  const unc = trimmed.match(UNC_PATH_RE);
+  if (unc) return { ...base, share: { host: unc[1] } };
 
   const schemeMatch = trimmed.match(SCHEME_RE);
   if (schemeMatch) {
@@ -198,6 +210,10 @@ export function classifyPayload(text) {
       return { ...base, type: 'sms', scheme, sms, embeddedUrls: extractUrls(sms.body, 'SMS body') };
     }
     if (scheme === 'geo') return { ...base, type: 'geo', scheme };
+    if (scheme === 'smb') {
+      const host = trimmed.slice(scheme.length + 1).replace(/^\/\//, '').split(/[/?#]/)[0];
+      return { ...base, type: 'scheme', scheme, share: { host }, embeddedUrls: extractUrls(trimmed, 'smb: link') };
+    }
     // In these formats ";" ends a field; anywhere else it can be part of a URL.
     const fields = DELIMITED_SCHEMES.includes(scheme) ? trimmed.replaceAll(';', ' ') : trimmed;
     return { ...base, type: 'scheme', scheme, embeddedUrls: extractUrls(fields, `${scheme}: link`) };

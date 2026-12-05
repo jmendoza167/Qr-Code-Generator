@@ -154,6 +154,17 @@ export function inspectPayload(text, meta = {}) {
       break;
   }
 
+  if (payload.share) {
+    findings.push(
+      finding(
+        'network-share',
+        'medium',
+        'Link to a network share',
+        `Opening it makes the device connect to "${payload.share.host}" for files. On Windows that can send your sign-in name and a hash of your password to that server.`,
+      ),
+    );
+  }
+
   for (const { url, where } of payload.embeddedUrls) {
     findings.push(...inspectUrl(/^www\./i.test(url) ? `https://${url}` : url, where));
   }

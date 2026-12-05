@@ -265,3 +265,30 @@ describe('addresses without a scheme that hide the real site', () => {
     }
   });
 });
+
+describe('IP addresses and network paths without a scheme', () => {
+  test('an IP address with a port or path is a link', () => {
+    for (const text of ['192.168.1.1/login', '10.0.0.1:8080', '203.0.113.5/a?b=c']) {
+      assert.equal(classifyPayload(text).type, 'url', text);
+      assert.equal(severity(text, 'url-ip-host'), 'medium', text);
+    }
+  });
+
+  test('a bare IP address or version number on its own stays text', () => {
+    for (const text of ['192.168.1.1', '1.2.3.4', 'v1.2.3.4/beta']) assert.equal(classifyPayload(text).type, 'text', text);
+  });
+
+  test('a protocol-relative //host link gets the URL checks', () => {
+    assert.equal(classifyPayload('//paypa1.com/login').type, 'url');
+    assert.equal(severity('//paypa1.com/login', 'brand-lookalike'), 'high');
+    assert.equal(classifyPayload('// just a comment').type, 'text');
+  });
+
+  test('a Windows network path or smb: link is flagged', () => {
+    for (const text of ['\\\\evil.example\\share', '\\\\203.0.113.5\\c$\\x', 'smb://evil.example/share', 'SMB://evil.example']) {
+      assert.equal(severity(text, 'network-share'), 'medium', text);
+    }
+    assert.equal(severity('\\n is a newline', 'network-share'), undefined);
+    assert.equal(severity('C:\\Users\\Public', 'network-share'), undefined);
+  });
+});
