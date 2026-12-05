@@ -157,11 +157,20 @@ function rawHost(raw) {
   return colon >= 0 ? authority.slice(0, colon) : authority;
 }
 
+/** Percent-decode for display; text that is not valid percent-encoding is shown as written. */
+function decodeForDisplay(text) {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // The checks
 
 function checkHost(url, raw, where, findings) {
-  const hostname = url.hostname.toLowerCase();
+  const hostname = url.hostname.toLowerCase().replace(/\.$/, ''); // "bit.ly." is the same host as "bit.ly"
   const written = rawHost(raw).toLowerCase();
 
   if (hostname.startsWith('[') || IPV4_DOTTED.test(hostname)) {
@@ -383,7 +392,7 @@ export function inspectUrl(raw, where = 'payload') {
   }
 
   if (url.username !== '' || url.password !== '') {
-    const fake = decodeURIComponent(url.username);
+    const fake = decodeForDisplay(url.username);
     findings.push(
       finding(
         'url-credentials',

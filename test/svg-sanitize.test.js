@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { sanitizeSvg, embedSvgLogo } from '../src/render/svg-sanitize.js';
+import { sanitizeSvg, embedSvgLogo, standaloneSvgLogo } from '../src/render/svg-sanitize.js';
 
 const LOGO = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
@@ -78,5 +78,21 @@ describe('embedSvgLogo', () => {
     assert.match(logo, /<\/svg>$/);
     assert.match(logo, /<circle cx="25" cy="25" r="20" fill="#f00"\/>/);
     assert.doesNotMatch(logo, /<script|onload|evil/);
+  });
+});
+
+describe('standaloneSvgLogo: attributes of the root element', () => {
+  // Icon sets (Feather, Lucide, Heroicons) put fill="none" stroke="..." on
+  // the root; without them every outline turns into a black blob.
+  test('presentation attributes are kept', () => {
+    const logo = standaloneSvgLogo('<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#f00" stroke-width="2" class="icon"><path d="M4 4L20 20"/></svg>');
+    const root = logo.slice(0, logo.indexOf('>') + 1);
+    for (const attribute of ['fill="none"', 'stroke="#f00"', 'stroke-width="2"', 'class="icon"']) assert.ok(root.includes(attribute), attribute);
+    for (const name of ['width', 'height', 'viewBox', 'xmlns']) assert.equal(root.split(` ${name}="`).length, 2, `${name} appears once`);
+  });
+
+  test('they go through the same sanitizer as every other attribute', () => {
+    const logo = standaloneSvgLogo('<svg viewBox="0 0 1 1" onload="alert(1)" fill="url(https://evil.example/a)" style="fill:url(//evil.example/b)" href="https://evil.example/c" stroke="url(url(https://evil.example/d))"><g/></svg>');
+    assert.doesNotMatch(logo, /onload|alert|evil/);
   });
 });

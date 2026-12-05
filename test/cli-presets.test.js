@@ -7,6 +7,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pngjs from 'pngjs';
+import { EventEmitter } from 'node:events';
+import { run } from '../src/cli.js';
+import { encode } from '../src/core/qr.js';
+import { renderTerminal } from '../src/render/terminal.js';
+import { buildWifiPayload } from '../src/presets/wifi.js';
 import { decodeRgba } from './helpers/decode.js';
 
 const { PNG } = pngjs;
@@ -170,5 +175,17 @@ describe('qrgen wifi: control characters are refused', () => {
     const { status, stderr } = qrgen(['wifi', '--ssid', 'Home'], 'secret\nWIFI:T:nopass;S:EvilTwin;;\n');
     assert.equal(status, 2);
     assert.match(stderr, /Wi-Fi password contains a control character \(U\+000A/);
+  });
+});
+
+describe('Wi-Fi password prompt', () => {
+  test('Backspace removes a whole character, emoji included', async () => {
+    const written = { text: '', write(chunk) { this.text += chunk; return true; } };
+    const stdin = Object.assign(new EventEmitter(), { isTTY: true, isRaw: false, setRawMode() {}, setEncoding() {}, resume() {}, pause() {} });
+    const result = run(['wifi', '--ssid', 'Home', '--ascii'], { stdin, stdout: written, stderr: { write: () => true } });
+    stdin.emit('data', 'secret\u{1f600}\u007f\r');
+    assert.equal(await result, 0);
+    const expected = encode(buildWifiPayload({ ssid: 'Home', password: 'secret' }), { ecc: 'M' });
+    assert.equal(written.text, `${renderTerminal(expected.matrix, { ascii: true })}\n`);
   });
 });

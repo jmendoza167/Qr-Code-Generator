@@ -197,7 +197,7 @@ This is a heuristic check of the decoded content only. It cannot prove that a QR
 `inspect` decodes the image with qrgen's own decoder and analyses the content offline. It never opens the link, resolves the domain or asks a reputation service. It classifies the payload (URL, Wi-Fi, vCard, email, phone, SMS, location, text or other scheme) and reports:
 
 - **URLs**: dangerous schemes (`javascript:`, `data:`, `file:`, `intent:`), `http://`, a fake host before `@`, IP-address hosts in dotted, decimal, hex or octal form, internationalised domains with mixed alphabets or lookalike characters, imitations of commonly phished brands (`paypa1.com`, `paypal-secure.com`, `paypal.com.evil.example`, `paypal.top`), link shorteners, odd ports, many subdomains, heavy or double percent-encoding, very long URLs, and login/verify wording in the path.
-- **Wi-Fi**: open networks, WEP, hidden networks. **Contacts, emails, SMS**: links inside get the URL checks; pre-filled bodies are flagged.
+- **Wi-Fi**: open networks, WEP, hidden networks. **Contacts, emails, SMS, plain text and other schemes**: links inside get the URL checks; pre-filled bodies are flagged.
 - **Any payload**: control characters and bidirectional override characters. **The symbol**: a Latin-1 fallback, an ECI designator, or many corrected codewords (possible damage or a sticker over the original).
 
 The decoded content is untrusted and is always printed with control characters and bidirectional overrides shown as escapes (`\x1b`, U+202E), never interpreted by your terminal. The brand, shortener and scheme lists in `src/inspect/data.js` are small and deliberately non-exhaustive: matching nothing is not a clean bill of health, and the report says so every time.

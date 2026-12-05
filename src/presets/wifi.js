@@ -23,7 +23,8 @@ export const WIFI_SECURITY_TYPES = ['WPA', 'WEP', 'nopass'];
 /** "wpa2" -> "WPA", "none" -> "nopass"; undefined -> "WPA". */
 export function normalizeWifiSecurity(input) {
   if (input === undefined || input === null || input === '') return 'WPA';
-  const type = SECURITY_ALIASES[String(input).trim().toLowerCase()];
+  const alias = String(input).trim().toLowerCase();
+  const type = Object.hasOwn(SECURITY_ALIASES, alias) ? SECURITY_ALIASES[alias] : undefined;
   if (!type) throw new RangeError(`Unknown Wi-Fi security type ${JSON.stringify(input)}: use WPA, WEP or nopass`);
   return type;
 }

@@ -255,3 +255,22 @@ describe('inspectUrl: shorteners, encoding, length and bait', () => {
     assert.equal(finding.where, 'payload');
   });
 });
+
+describe('inspectUrl: hosts and user info written in unusual but valid ways', () => {
+  test('a user name that is not valid percent-encoding is reported, not thrown', () => {
+    const found = inspectUrl('https://paypal.com%ff@evil.example/').find((f) => f.id === 'url-credentials');
+    assert.equal(found?.severity, 'high');
+    assert.match(found.detail, /paypal\.com%ff/i);
+  });
+
+  test('a trailing dot on the host changes nothing', () => {
+    assert.equal(severity('https://bit.ly./abc', 'url-shortener'), 'medium');
+    assert.equal(severity('https://paypal.top./', 'brand-unknown-tld'), 'high');
+    assert.deepEqual(ids('https://www.google.com./'), []);
+  });
+
+  test("a brand's product name on a sibling domain of the same owner is not an imitation", () => {
+    for (const raw of ['https://outlook.office365.com/mail', 'https://gmail.googleapis.com/gmail/v1']) assert.deepEqual(ids(raw), [], raw);
+    assert.equal(severity('https://outlook.evil.example/', 'brand-in-subdomain'), 'high');
+  });
+});
