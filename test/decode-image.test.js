@@ -343,3 +343,24 @@ describe('decodeQr: errors and input checks', () => {
     assert.equal(decodeQrPng(renderPng(qr.matrix, { scale: 3 })).text, 'from png');
   });
 });
+
+test('large circular finders give the right grid size', () => {
+  for (const [version, scale, margin, shape] of [
+    [20, 8, 0, 'rounded'],
+    [27, 8, 4, 'dots'],
+    [32, 10, 1, 'rounded'],
+    [36, 16, 2, 'dots'],
+    [40, 20, 3, 'rounded'],
+  ]) {
+    const qr = encode('test', { version });
+    const result = decodeQrPng(renderPng(qr.matrix, { scale, margin, shape, finder: 'circle' }));
+    assert.equal(result.text, 'test');
+    assert.equal(result.version, version);
+  }
+});
+
+test('gray dots with square finders decode without a margin', () => {
+  const qr = encode('test', { version: 3 });
+  const png = renderPng(qr.matrix, { shape: 'dots', scale: 8, margin: 0, fg: '#777', bg: '#fff' });
+  assert.equal(decodeQrPng(png).text, 'test');
+});

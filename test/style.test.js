@@ -12,6 +12,7 @@ import {
   shapeBounds,
 } from '../src/render/style.js';
 import { encode } from '../src/core/qr.js';
+import { planLogo } from '../src/render/logo.js';
 
 const grid = (rows) => rows.map((r) => [...r].map((ch) => ch === '1'));
 
@@ -244,4 +245,18 @@ describe('gradient maths', () => {
     assert.deepEqual(gradientColor(g, 1), { r: 255, g: 0, b: 255 });
     assert.deepEqual(gradientColor(g, 0.5), { r: 128, g: 0, b: 128 });
   });
+});
+
+test('styled alignment patterns preserve fully and partially cleared logo modules', () => {
+  for (const version of [8, 22, 24, 26, 37, 40]) {
+    const qr = encode('logo', { version, ecc: 'H' });
+    const plan = planLogo(qr.matrix, version === 8 ? {} : { sizePercent: 2, padding: 0 });
+    const shapes = buildShapes(plan.matrix, normalizeStyle({ shape: 'dots' }));
+    const { row, col, rows, cols } = plan.area;
+    for (let r = row - 2; r < row + rows; r++) {
+      for (let c = col - 2; c < col + cols; c++) {
+        assert.equal(shapes.some((s) => pointInShape(s, c + 0.5, r + 0.5)), plan.matrix[r][c], `version ${version}, (${r},${c})`);
+      }
+    }
+  }
 });

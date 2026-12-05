@@ -86,7 +86,7 @@ function crossCheckVertical({ width, height, bits }, x, startY, maxCount, origin
   return matchesRatio(c) ? centerFromEnd(c, y) : null;
 }
 
-/** Same as crossCheckVertical, along the row `y`. Returns the refined centre x, or null. */
+/** Same as crossCheckVertical, along the row `y`. Returns the centre and width, or null. */
 function crossCheckHorizontal({ width, bits }, startX, y, maxCount, originalTotal) {
   const row = y * width;
   const dark = (x) => bits[row + x] === 1;
@@ -128,7 +128,7 @@ function crossCheckHorizontal({ width, bits }, startX, y, maxCount, originalTota
 
   const total = c[0] + c[1] + c[2] + c[3] + c[4];
   if (5 * Math.abs(total - originalTotal) >= 2 * originalTotal) return null;
-  return matchesRatio(c) ? centerFromEnd(c, x) : null;
+  return matchesRatio(c) ? { x: centerFromEnd(c, x), total } : null;
 }
 
 /**
@@ -155,9 +155,11 @@ export function findFinderPatterns(bitmap) {
     const centerX = centerFromEnd(counts, endX);
     const centerY = crossCheckVertical(bitmap, Math.floor(centerX), y, counts[2], total);
     if (centerY === null) return;
-    const refinedX = crossCheckHorizontal(bitmap, Math.floor(centerX), Math.floor(centerY), counts[2], total);
-    if (refinedX === null) return;
-    const moduleSize = total / 7;
+    const refined = crossCheckHorizontal(bitmap, Math.floor(centerX), Math.floor(centerY), counts[2], total);
+    if (refined === null) return;
+    const { x: refinedX } = refined;
+    // Off-centre rows measure a shorter chord through a circular finder.
+    const moduleSize = refined.total / 7;
     for (const c of candidates) {
       const near = Math.abs(c.x - refinedX) <= c.moduleSize && Math.abs(c.y - centerY) <= c.moduleSize;
       const sizeDiff = Math.abs(c.moduleSize - moduleSize);
