@@ -29,7 +29,9 @@
  *          custom entities do not survive.
  *      The whole thing is repeated until the output stops changing.
  *
- * The root <svg> element is replaced by one we write ourselves.
+ * The root <svg> element is replaced by one we write ourselves. It keeps the
+ * original's remaining attributes (fill, stroke, class...), cleaned like any
+ * other, because the drawing inherits them.
  */
 import { encodeBase64 } from './base64.js';
 
@@ -62,6 +64,8 @@ const PREDEFINED_ENTITIES = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" }
 // C0 controls other than tab/LF/CR, DEL and the C1 range: never valid in a logo.
 const CONTROL_CHARS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g;
 const MAX_PASSES = 8;
+/** Root attributes we write ourselves in standaloneSvgLogo(). */
+const OWN_ROOT_ATTRIBUTES = ['width', 'height', 'viewBox'];
 
 function malformed(reason) {
   return new RangeError(`The logo is not a well-formed SVG document (${reason})`);
@@ -322,12 +326,14 @@ function sanitizeOnce(markup) {
   }
   if (rootAttributes === null) throw new RangeError('The logo is not an SVG document (no <svg> root element)');
   if (!rootClosed) throw malformed('the <svg> element is never closed');
-  return { inner, rootAttributes };
+  const kept = rootAttributes.filter(({ name }) => !OWN_ROOT_ATTRIBUTES.includes(name));
+  return { inner, rootAttributes, attributes: serializeAttributes('svg', kept) };
 }
 
 /**
  * @param {string} markup  the SVG file contents
- * @returns {{ inner: string, viewBox: number[], aspect: number }}
+ * @returns {{ inner: string, attributes: string, viewBox: number[], aspect: number }}
+ *   `attributes` is the cleaned markup of the root's own attributes, with a leading space (or empty)
  * @throws {RangeError} when the text is not a well-formed SVG document
  */
 export function sanitizeSvg(markup) {
@@ -336,14 +342,14 @@ export function sanitizeSvg(markup) {
   const viewBox = readViewBox(first.rootAttributes);
 
   // Run to a fixed point: sanitizing the result again must change nothing.
-  let inner = first.inner;
+  let { inner, attributes } = first;
   for (let pass = 0; ; pass++) {
-    const again = sanitizeOnce(`<svg>${inner}</svg>`).inner;
-    if (again === inner) break;
+    const again = sanitizeOnce(`<svg${attributes}>${inner}</svg>`);
+    if (again.inner === inner && again.attributes === attributes) break;
     if (pass >= MAX_PASSES) throw new RangeError('The logo could not be sanitized (the SVG keeps changing when cleaned)');
-    inner = again;
+    ({ inner, attributes } = again);
   }
-  return { inner: inner.trim(), viewBox, aspect: viewBox[2] / viewBox[3] };
+  return { inner: inner.trim(), attributes, viewBox, aspect: viewBox[2] / viewBox[3] };
 }
 
 function readViewBox(attributes) {
@@ -364,10 +370,10 @@ function readViewBox(attributes) {
  * declares both namespaces so xlink:href inside the logo stays valid XML.
  */
 export function standaloneSvgLogo(markup) {
-  const { inner, viewBox } = sanitizeSvg(markup);
+  const { inner, attributes, viewBox } = sanitizeSvg(markup);
   return (
     `<svg xmlns="${SVG_NS}" xmlns:xlink="${XLINK_NS}" width="${fmt(viewBox[2])}" height="${fmt(viewBox[3])}" ` +
-    `viewBox="${viewBox.map(fmt).join(' ')}">${inner}</svg>`
+    `viewBox="${viewBox.map(fmt).join(' ')}"${attributes}>${inner}</svg>`
   );
 }
 

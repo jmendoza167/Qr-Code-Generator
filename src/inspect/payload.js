@@ -9,9 +9,16 @@
 import { DANGEROUS_SCHEMES } from './data.js';
 
 const MAX_EMBEDDED_URLS = 20;
+/** Formats made of ";"-terminated fields: email, contact and bookmark codes of older phones. */
+const DELIMITED_SCHEMES = ['matmsg', 'mecard', 'mebkm'];
 const SCHEME_RE = /^([a-z][a-z0-9+.-]*):/i;
-/** A bare domain with optional path: example.com, www.example.com/page, example.com:8080/x?y */
-const BARE_DOMAIN_RE = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(?::\d{1,5})?(?:[/?#][^\s]*)?$/i;
+/**
+ * A bare domain with optional path: example.com, www.example.com/page,
+ * example.com:8080/x?y. Letters of any script count, so a lookalike domain
+ * written without a scheme is still recognised as a domain.
+ */
+const BARE_DOMAIN_RE =
+  /^(?:[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}-]{0,61}[\p{L}\p{M}\p{N}])?\.)+(?:xn--[a-z0-9-]{1,59}|\p{L}[\p{L}\p{M}]{1,62})(?::\d{1,5})?(?:[/?#][^\s]*)?$/iu;
 /**
  * URLs inside free text: http(s):// or www. up to whitespace or a quote/bracket.
  * Linear: a fixed prefix followed by one greedy character class.
@@ -78,15 +85,20 @@ function parseVCard(text) {
   for (const line of unfolded.split(/\r?\n/)) {
     const colon = line.indexOf(':');
     if (colon <= 0) continue;
-    const name = line.slice(0, colon).split(';')[0].toUpperCase();
+    // "item1.URL;type=pref" -> "URL": drop the parameters and the group prefix.
+    const name = line.slice(0, colon).split(';')[0].split('.').pop().toUpperCase();
     lines.push({ name, value: line.slice(colon + 1) });
   }
   return lines;
 }
 
+/** Query parameters by lower-case name. Repeated ones are joined: apps disagree on which one they use. */
 function decodeQuery(query) {
   const params = {};
-  for (const [key, value] of new URLSearchParams(query)) params[key.toLowerCase()] = value;
+  for (const [name, value] of new URLSearchParams(query)) {
+    const key = name.toLowerCase();
+    params[key] = Object.hasOwn(params, key) ? `${params[key]} ${value}` : value;
+  }
   return params;
 }
 
@@ -98,17 +110,17 @@ function parseEmail(text, scheme) {
   return { to: q >= 0 ? rest.slice(0, q) : rest, subject: params.subject ?? '', body: params.body ?? '' };
 }
 
-/** sms:+1555?body=.. or smsto:+1555:body */
+/**
+ * smsto:+1555:body, where the body is free text and may contain "?", or
+ * sms:+1555?body=.. (iOS also takes "&body=" and ";body=" after the number).
+ */
 function parseSms(text, scheme) {
   const rest = text.slice(scheme.length + 1);
-  const q = rest.indexOf('?');
-  if (q >= 0) {
-    const params = decodeQuery(rest.slice(q + 1));
-    return { to: rest.slice(0, q), body: params.body ?? '' };
-  }
-  const colon = rest.indexOf(':');
-  if (colon >= 0) return { to: rest.slice(0, colon), body: rest.slice(colon + 1) };
-  return { to: rest, body: '' };
+  const separator = rest.search(/[:?&]/);
+  const bodyAt = rest.search(/[?&;]body=/i);
+  if (rest[separator] === ':' && (bodyAt < 0 || separator < bodyAt)) return { to: rest.slice(0, separator), body: rest.slice(separator + 1) };
+  const to = separator >= 0 ? rest.slice(0, separator) : rest;
+  return { to: to.split(';')[0], body: bodyAt >= 0 ? decodeQuery(rest.slice(bodyAt + 1)).body : '' };
 }
 
 /**
@@ -117,7 +129,7 @@ function parseSms(text, scheme) {
  * @property {string|null} scheme     lower-case scheme, if the text starts with one
  * @property {string|null} urlText    for type 'url': the URL to analyse (a bare domain gets https:// in front)
  * @property {boolean} noScheme       for type 'url': true when the payload had no scheme
- * @property {{url: string, where: string}[]} embeddedUrls  URLs found inside bodies or vCard fields
+ * @property {{url: string, where: string}[]} embeddedUrls  URLs found inside bodies, vCard fields or free text
  * @property {Object|null} wifi, sms, email
  * @property {{name: string, value: string}[]|null} vcard
  */
@@ -135,13 +147,22 @@ export function classifyPayload(text) {
     // full of links should not be fully extracted only to be cut down.
     for (const { name, value } of vcard) {
       if (embeddedUrls.length >= MAX_EMBEDDED_URLS) break;
-      if (name === 'URL' && !/^(?:https?:\/\/|www\.)/i.test(value) && /^[a-z0-9.-]+\.[a-z]{2,}/i.test(value)) {
-        embeddedUrls.push({ url: value, where: 'vCard URL' });
+      if (name === 'URL') {
+        const address = value.trim();
+        const scheme = address.match(SCHEME_RE)?.[1].toLowerCase();
+        if (DANGEROUS_SCHEMES.includes(scheme)) embeddedUrls.push({ url: address, where: 'vCard URL' });
+        // The field is always a URL, so without a scheme ("example.com:80" has none) it only needs a dot to be one.
+        else if ((!scheme || scheme.includes('.')) && address.includes('.') && !/^www\./i.test(address)) {
+          embeddedUrls.push({ url: `https://${address}`, where: 'vCard URL' });
+        }
       }
       embeddedUrls.push(...extractUrls(value, `vCard ${name}`, MAX_EMBEDDED_URLS - embeddedUrls.length));
     }
     return { ...base, type: 'vcard', scheme: null, vcard, embeddedUrls: embeddedUrls.slice(0, MAX_EMBEDDED_URLS) };
   }
+
+  // Before the scheme test: in "example.com:8080" the part before the colon looks like one.
+  if (BARE_DOMAIN_RE.test(trimmed)) return { ...base, type: 'url', noScheme: true, urlText: `https://${trimmed}` };
 
   const schemeMatch = trimmed.match(SCHEME_RE);
   if (schemeMatch) {
@@ -157,9 +178,14 @@ export function classifyPayload(text) {
       return { ...base, type: 'sms', scheme, sms, embeddedUrls: extractUrls(sms.body, 'SMS body') };
     }
     if (scheme === 'geo') return { ...base, type: 'geo', scheme };
-    return { ...base, type: 'scheme', scheme };
+    // In these formats ";" ends a field; anywhere else it can be part of a URL.
+    const fields = DELIMITED_SCHEMES.includes(scheme) ? trimmed.replaceAll(';', ' ') : trimmed;
+    return { ...base, type: 'scheme', scheme, embeddedUrls: extractUrls(fields, `${scheme}: link`) };
   }
 
-  if (BARE_DOMAIN_RE.test(trimmed)) return { ...base, type: 'url', noScheme: true, urlText: `https://${trimmed}` };
-  return base;
+  // URL parsers drop tabs and line breaks, so "java<tab>script:" still runs.
+  const joined = trimmed.replace(/[\t\r\n]/g, '');
+  const hidden = joined.match(SCHEME_RE)?.[1].toLowerCase();
+  if (hidden === 'http' || hidden === 'https' || DANGEROUS_SCHEMES.includes(hidden)) return { ...base, type: 'url', scheme: hidden, urlText: joined };
+  return { ...base, embeddedUrls: extractUrls(trimmed, 'text') };
 }

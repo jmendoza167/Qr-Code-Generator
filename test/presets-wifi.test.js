@@ -118,3 +118,9 @@ describe('buildWifiPayload: field injection through control characters', () => {
     );
   });
 });
+
+describe('normalizeWifiSecurity: names inherited from Object.prototype', () => {
+  test('are unknown types like any other', () => {
+    for (const name of ['constructor', '__proto__']) assert.throws(() => normalizeWifiSecurity(name), RangeError, name);
+  });
+});

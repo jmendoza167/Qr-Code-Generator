@@ -244,3 +244,18 @@ describe('qrgen inspect: never touches the network', () => {
     }
   });
 });
+
+describe('qrgen inspect: hostile payloads cannot break the report', () => {
+  test('a malformed percent-escape before @ is HIGH and exits 2 instead of crashing', () => {
+    const { status, stdout, stderr } = qrgen(['inspect', '--json', '--text', 'https://paypal.com%ff@evil.example/']);
+    assert.equal(status, EXIT_SUSPICIOUS, stderr);
+    assert.equal(JSON.parse(stdout).verdict, 'high');
+  });
+
+  test('--json escapes DEL and the C1 controls, which JSON.stringify leaves raw', async () => {
+    const text = 'a\u007fb\u009b31mred\u0085';
+    const { stdout } = await inspectInProcess(['--json', '--text', text]);
+    assert.doesNotMatch(stdout, /[\u007f-\u009f]/);
+    assert.equal(JSON.parse(stdout).text, text);
+  });
+});

@@ -437,7 +437,7 @@ function promptHidden(question, { stdin, stderr }) {
       for (const ch of chunk) {
         if (ch === '\r' || ch === '\n') return finish(resolve, value);
         if (ch === CTRL_C) return finish(reject, new UsageError("Cancelled"));
-        if (ch === DEL || ch === BACKSPACE) value = value.slice(0, -1);
+        if (ch === DEL || ch === BACKSPACE) value = [...value].slice(0, -1).join(''); // by code point: an emoji is two units
         else if (ch >= ' ') value += ch;
       }
       return undefined;
@@ -528,8 +528,8 @@ const INSPECT_OPTIONS = {
   help: { type: 'boolean', short: 'h', default: false },
 };
 
-/** Line/paragraph separators and the bidi controls: valid in JSON strings, but not safe to print raw. */
-const JSON_UNSAFE = new RegExp('[\\u2028\\u2029\\u202a-\\u202e\\u2066-\\u2069]', 'g');
+/** DEL, the C1 controls, line/paragraph separators and the bidi controls: valid in JSON strings, but not safe to print raw. */
+const JSON_UNSAFE = new RegExp('[\\u007f-\\u009f\\u2028\\u2029\\u202a-\\u202e\\u2066-\\u2069]', 'g');
 
 /** JSON with those characters escaped too, so the output is safe to print as-is. */
 function safeJson(value) {

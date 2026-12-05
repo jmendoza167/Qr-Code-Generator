@@ -90,7 +90,7 @@ export const BRANDS = Object.freeze([
       'googleblog.com', 'googleadservices.com', 'googletagmanager.com', 'google-analytics.com', 'googlevideo.com', 'googlesyndication.com', 'android.com',
     ]),
   },
-  { name: 'gmail', domains: ['gmail.com', 'google.com'] },
+  { name: 'gmail', domains: ['gmail.com', 'google.com', 'googleapis.com'] },
   {
     name: 'microsoft',
     domains: withCountries('microsoft', MICROSOFT_COUNTRIES, [
@@ -98,7 +98,7 @@ export const BRANDS = Object.freeze([
       'xbox.com', 'skype.com', 'visualstudio.com', 'azurewebsites.net', 'sharepoint.com', 'onedrive.com', 'bing.com',
     ]),
   },
-  { name: 'outlook', domains: ['outlook.com', 'live.com', 'office.com', 'microsoft.com'] },
+  { name: 'outlook', domains: ['outlook.com', 'live.com', 'office.com', 'office365.com', 'microsoft.com'] },
   { name: 'office365', domains: ['office365.com', 'office.com', 'microsoft.com'] },
   {
     name: 'amazon',

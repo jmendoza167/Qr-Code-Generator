@@ -181,3 +181,57 @@ describe('verdict rules', () => {
     assert.match(report.disclaimer, /cannot prove|does not prove/i);
   });
 });
+
+describe('links that used to slip past the URL checks', () => {
+  const card = (line) => `BEGIN:VCARD\r\nVERSION:3.0\r\nFN:A\r\n${line}\r\nEND:VCARD`;
+
+  test('a bare domain with a port is a URL, not a scheme called "example.com"', () => {
+    assert.equal(classifyPayload('example.com:8080/x?y').type, 'url');
+    assert.equal(severity('paypa1.com:8080/login', 'brand-lookalike'), 'high');
+  });
+
+  test('a bare internationalised domain is a URL', () => {
+    assert.equal(severity('аррӏе.com', 'idn-confusable'), 'high'); // Cyrillic "apple"
+    assert.equal(severity('paypal.xn--p1ai', 'brand-unknown-tld'), 'high');
+    assert.equal(classifyPayload('someone@example.com').type, 'text', 'an email address is not a URL');
+  });
+
+  test('tabs and line breaks inside a scheme are ignored, as URL parsers do', () => {
+    assert.equal(severity('java\nscript:alert(1)', 'url-dangerous-scheme'), 'high');
+    assert.equal(severity('java\tscript:alert(1)', 'url-dangerous-scheme'), 'high');
+    assert.deepEqual(ids('Agenda\nfile: 12'), []);
+  });
+
+  test('the URL field of a vCard is checked without a scheme, with a group prefix, and for dangerous schemes', () => {
+    assert.equal(severity(card('URL:paypa1.com'), 'brand-lookalike'), 'high');
+    assert.equal(severity(card('item1.URL;type=pref:paypa1.com/login'), 'brand-lookalike'), 'high');
+    assert.equal(severity(card('URL:javascript:alert(1)'), 'url-dangerous-scheme'), 'high');
+    assert.equal(severity(card('URL:paypa1.com/a b'), 'brand-lookalike'), 'high');
+    assert.equal(severity(card('URL:paypal.com@evil.example/'), 'url-credentials'), 'high');
+    assert.equal(severity(card('URL:paypal.com:80@evil.example/'), 'url-credentials'), 'high');
+    assert.deepEqual(ids(card('URL:example.com')), []);
+  });
+
+  test('an SMS body is found whatever separator introduces it', () => {
+    for (const text of [
+      'smsto:+1555:Go to https://paypa1.com/?x=1',
+      'sms:+1555&body=https%3A%2F%2Fpaypa1.com',
+      'sms:+1555;body=https%3A%2F%2Fpaypa1.com',
+      'sms:+1555;?&body=https%3A%2F%2Fpaypa1.com',
+      'sms:+1555;phone-context=x?body=https://paypa1.com',
+    ]) {
+      assert.equal(severity(text, 'brand-lookalike'), 'high', text);
+      assert.match(classifyPayload(text).sms.to, /^\+1555/, text);
+    }
+  });
+
+  test('a repeated body parameter does not hide the first one', () => {
+    assert.equal(severity('mailto:a@example.com?body=https://paypa1.com&body=hi', 'brand-lookalike'), 'high');
+  });
+
+  test('links in plain text and in other schemes are checked too', () => {
+    assert.equal(severity('Verify at https://paypa1.com/login now', 'brand-lookalike'), 'high');
+    assert.equal(severity('MATMSG:TO:a@b.example;BODY:https://paypa1.com;SUB:x;;', 'brand-lookalike'), 'high');
+    assert.deepEqual(ids('See https://example.com for the menu'), []);
+  });
+});
