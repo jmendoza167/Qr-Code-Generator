@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import pngjs from 'pngjs';
 import { encode } from '../src/core/qr.js';
 import { planLogo } from '../src/render/logo.js';
-import { renderPng } from '../src/render/png.js';
+import { renderPng, rasterize } from '../src/render/png.js';
+import { normalizeStyle } from '../src/render/style.js';
 import { renderSvg } from '../src/render/svg.js';
 import { decodePng } from '../src/render/png-decode.js';
 import { encodeBase64 } from '../src/render/base64.js';
@@ -164,4 +165,13 @@ describe('SVG output with a logo', () => {
   test('a logo needs either png bytes or svg markup', () => {
     assert.throws(() => renderSvg(plan.matrix, { logo: { box: plan.box, area: plan.area } }), /logo/);
   });
+});
+
+test('an opaque logo stays opaque up to its edges when it is enlarged', () => {
+  const matrix = Array.from({ length: 10 }, () => new Array(10).fill(false));
+  const image = { width: 1, height: 1, data: Uint8Array.of(255, 0, 0, 255) };
+  const { width, data } = rasterize(matrix, { scale: 4, margin: 0, style: normalizeStyle({}), logo: { image, box: { x: 2, y: 2, w: 2, h: 2 } } });
+  for (const [x, y] of [[8, 8], [15, 8], [8, 15], [15, 15], [12, 12]]) {
+    assert.deepEqual([...data.subarray((y * width + x) * 4, (y * width + x) * 4 + 4)], [255, 0, 0, 255], `(${x},${y})`);
+  }
 });

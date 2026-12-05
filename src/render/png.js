@@ -296,8 +296,11 @@ function sampleBilinear(img, x, y) {
   const fy = y - y0;
   const out = [0, 0, 0, 0];
   const tap = (px, py, weight) => {
-    if (weight === 0 || px < 0 || py < 0 || px >= img.width || py >= img.height) return; // transparent outside
-    const o = (py * img.width + px) * 4;
+    if (weight === 0) return;
+    // Outside the image the edge pixel repeats, so an enlarged logo does not fade at its border.
+    const cx = Math.min(img.width - 1, Math.max(0, px));
+    const cy = Math.min(img.height - 1, Math.max(0, py));
+    const o = (cy * img.width + cx) * 4;
     const alpha = (img.data[o + 3] / 255) * weight;
     out[0] += img.data[o] * alpha;
     out[1] += img.data[o + 1] * alpha;
