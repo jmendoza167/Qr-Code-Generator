@@ -123,6 +123,16 @@ function parseSms(text, scheme) {
   return { to: to.split(';')[0], body: bodyAt >= 0 ? decodeQuery(rest.slice(bodyAt + 1)).body : '' };
 }
 
+/** tel:+1555;ext=1 -> the number to dial, percent-decoded ("%23" is "#"). */
+function parsePhone(text, scheme) {
+  const number = text.slice(scheme.length + 1).split(/[;?]/)[0];
+  try {
+    return { number: decodeURIComponent(number) };
+  } catch {
+    return { number };
+  }
+}
+
 /**
  * @typedef {Object} Payload
  * @property {'url'|'wifi'|'vcard'|'email'|'phone'|'sms'|'geo'|'text'|'scheme'} type
@@ -130,14 +140,14 @@ function parseSms(text, scheme) {
  * @property {string|null} urlText    for type 'url': the URL to analyse (a bare domain gets https:// in front)
  * @property {boolean} noScheme       for type 'url': true when the payload had no scheme
  * @property {{url: string, where: string}[]} embeddedUrls  URLs found inside bodies, vCard fields or free text
- * @property {Object|null} wifi, sms, email
+ * @property {Object|null} wifi, sms, email, phone
  * @property {{name: string, value: string}[]|null} vcard
  */
 
 /** @returns {Payload} */
 export function classifyPayload(text) {
   const trimmed = text.trim();
-  const base = { type: 'text', scheme: null, urlText: null, noScheme: false, embeddedUrls: [], wifi: null, sms: null, email: null, vcard: null };
+  const base = { type: 'text', scheme: null, urlText: null, noScheme: false, embeddedUrls: [], wifi: null, sms: null, email: null, phone: null, vcard: null };
 
   if (/^WIFI:/i.test(trimmed)) return { ...base, type: 'wifi', scheme: 'wifi', wifi: parseWifi(trimmed) };
   if (/^BEGIN:VCARD/i.test(trimmed)) {
@@ -172,7 +182,7 @@ export function classifyPayload(text) {
       const email = parseEmail(trimmed, scheme);
       return { ...base, type: 'email', scheme, email, embeddedUrls: extractUrls(`${email.subject} ${email.body}`, 'email body') };
     }
-    if (scheme === 'tel') return { ...base, type: 'phone', scheme };
+    if (scheme === 'tel') return { ...base, type: 'phone', scheme, phone: parsePhone(trimmed, scheme) };
     if (scheme === 'sms' || scheme === 'smsto' || scheme === 'mms') {
       const sms = parseSms(trimmed, scheme);
       return { ...base, type: 'sms', scheme, sms, embeddedUrls: extractUrls(sms.body, 'SMS body') };

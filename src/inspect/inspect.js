@@ -124,6 +124,19 @@ export function inspectPayload(text, meta = {}) {
     case 'wifi':
       findings.push(...wifiFindings(payload.wifi));
       break;
+    case 'phone':
+      // Phones run "*" and "#" sequences (MMI/USSD codes) as commands: *21*number# forwards every call.
+      if (/[*#]/.test(payload.phone.number)) {
+        findings.push(
+          finding(
+            'phone-service-code',
+            'medium',
+            'Phone code with * or #',
+            `Dialling "${payload.phone.number}" sends a command to the phone or the network, for example to forward your calls to another number, instead of calling someone.`,
+          ),
+        );
+      }
+      break;
     case 'sms':
       if (payload.sms.body !== '') {
         findings.push(finding('sms-body', 'low', 'Pre-filled text message', `Scanning would prepare a message to ${payload.sms.to} with text already written in.`));

@@ -235,3 +235,18 @@ describe('links that used to slip past the URL checks', () => {
     assert.deepEqual(ids('See https://example.com for the menu'), []);
   });
 });
+
+describe('phone codes that run a command', () => {
+  test('a tel: link with * or # is flagged: dialling it can forward calls or change settings', () => {
+    for (const text of ['tel:*21*5551234#', 'tel:**21*5551234%23', 'TEL:*#06#', 'tel:#31#5551234', 'tel:+1555*2']) {
+      assert.equal(severity(text, 'phone-service-code'), 'medium', text);
+      assert.equal(inspectPayload(text).verdict, 'medium', text);
+    }
+  });
+
+  test('an ordinary number, with or without separators and a pause, is not', () => {
+    for (const text of ['tel:+34600000000', 'tel:+1-555-123-4567', 'tel:(555) 123 4567', 'tel:+15551234;ext=12', 'tel:+15551234,9']) {
+      assert.deepEqual(ids(text), [], text);
+    }
+  });
+});
