@@ -2,7 +2,7 @@
 
 Hand-made examples: each image below was produced with the command next to
 it (file names were changed afterwards to the ones shown). A test decodes
-every PNG in this folder with jsQR and checks the content, so the commands
+every image in this folder with jsQR and checks the content, so the commands
 and images stay in sync.
 
 In the logo examples, `your-logo.png` stands for the logo file that was
