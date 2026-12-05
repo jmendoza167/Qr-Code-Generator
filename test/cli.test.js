@@ -192,3 +192,18 @@ describe('--help and --version', () => {
     assert.equal(qrgen(['-v']).stdout.trim(), PKG.version);
   });
 });
+
+describe('size limits', () => {
+  test('a huge --margin is a usage error, not an out-of-memory crash', () => {
+    const r = qrgen(['hello', '-m', '1000000']);
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /--margin must be an integer between 0 and 100/);
+  });
+
+  test('a PNG larger than the limit is refused with a clear message', () => {
+    const r = qrgen(['hello', '-o', join(dir, 'huge.png'), '-s', '100000']);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /too large/);
+    assert.equal(existsSync(join(dir, 'huge.png')), false);
+  });
+});

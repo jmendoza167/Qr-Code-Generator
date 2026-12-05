@@ -235,3 +235,93 @@ describe('links that used to slip past the URL checks', () => {
     assert.deepEqual(ids('See https://example.com for the menu'), []);
   });
 });
+
+describe('phone codes that run a command', () => {
+  test('a tel: link with * or # is flagged: dialling it can forward calls or change settings', () => {
+    for (const text of ['tel:*21*5551234#', 'tel:**21*5551234%23', 'TEL:*#06#', 'tel:#31#5551234', 'tel:+1555*2']) {
+      assert.equal(severity(text, 'phone-service-code'), 'medium', text);
+      assert.equal(inspectPayload(text).verdict, 'medium', text);
+    }
+  });
+
+  test('an ordinary number, with or without separators and a pause, is not', () => {
+    for (const text of ['tel:+34600000000', 'tel:+1-555-123-4567', 'tel:(555) 123 4567', 'tel:+15551234;ext=12', 'tel:+15551234,9']) {
+      assert.deepEqual(ids(text), [], text);
+    }
+  });
+});
+
+describe('addresses without a scheme that hide the real site', () => {
+  test('a fake host before @ is caught without https:// too', () => {
+    for (const text of ['paypal.com@evil.example/login', 'paypal.com@evil.example?x=1', 'www.paypal.com:443@evil.example/', 'a@evil.example:8080', 'paypal.com%40x@evil.example/']) {
+      assert.equal(classifyPayload(text).type, 'url', text);
+      assert.equal(severity(text, 'url-credentials'), 'high', text);
+    }
+  });
+
+  test('an email address is still just text', () => {
+    for (const text of ['someone@example.com', 'first.last@example.co.uk', 'Write to someone@example.com/sales']) {
+      assert.notEqual(classifyPayload(text).type, 'url', text);
+    }
+  });
+});
+
+describe('IP addresses and network paths without a scheme', () => {
+  test('an IP address with a port or path is a link', () => {
+    for (const text of ['192.168.1.1/login', '10.0.0.1:8080', '203.0.113.5/a?b=c']) {
+      assert.equal(classifyPayload(text).type, 'url', text);
+      assert.equal(severity(text, 'url-ip-host'), 'medium', text);
+    }
+  });
+
+  test('a bare IP address or version number on its own stays text', () => {
+    for (const text of ['192.168.1.1', '1.2.3.4', 'v1.2.3.4/beta']) assert.equal(classifyPayload(text).type, 'text', text);
+  });
+
+  test('a protocol-relative //host link gets the URL checks', () => {
+    assert.equal(classifyPayload('//paypa1.com/login').type, 'url');
+    assert.equal(severity('//paypa1.com/login', 'brand-lookalike'), 'high');
+    assert.equal(classifyPayload('// just a comment').type, 'text');
+  });
+
+  test('a Windows network path or smb: link is flagged', () => {
+    for (const text of ['\\\\evil.example\\share', '\\\\203.0.113.5\\c$\\x', 'smb://evil.example/share', 'SMB://evil.example']) {
+      assert.equal(severity(text, 'network-share'), 'medium', text);
+    }
+    assert.equal(severity('\\n is a newline', 'network-share'), undefined);
+    assert.equal(severity('C:\\Users\\Public', 'network-share'), undefined);
+  });
+});
+
+describe('links inside location and phone codes', () => {
+  test('a link in a geo: or tel: code gets the URL checks', () => {
+    assert.equal(severity('geo:0,0?q=https://paypa1.com/login', 'brand-lookalike'), 'high');
+    assert.equal(severity('tel:+15551234?x=https://paypa1.com', 'brand-lookalike'), 'high');
+    assert.equal(inspectPayload('geo:0,0?q=www.paypa1.com').findings.find((f) => f.id === 'brand-lookalike')?.where, 'geo: link');
+  });
+
+  test('an ordinary location with a place name has no findings', () => {
+    assert.deepEqual(ids('geo:40.4168,-3.7038?q=Puerta del Sol'), []);
+  });
+});
+
+describe('links passed through a redirect', () => {
+  const where = (text, id) => inspectPayload(text).findings.find((f) => f.id === id)?.where;
+
+  test('a link inside a query parameter gets the URL checks too', () => {
+    assert.equal(severity('https://www.google.com/url?q=https://paypa1.com/login', 'brand-lookalike'), 'high');
+    assert.equal(where('https://www.google.com/url?q=https://paypa1.com/login', 'brand-lookalike'), 'redirect target');
+    assert.equal(severity('https://t.example/r?to=http%3A%2F%2F192.168.1.1%2Fx', 'url-ip-host'), 'medium');
+    assert.equal(severity('Menu: https://x.example/go?u=www.paypa1.com', 'brand-lookalike'), 'high');
+  });
+
+  test('a link nested two redirects deep is found', () => {
+    const inner = encodeURIComponent('https://b.example/?u=https://paypa1.com');
+    assert.equal(severity(`https://a.example/?u=${inner}`, 'brand-lookalike'), 'high');
+  });
+
+  test('ordinary parameters add nothing', () => {
+    assert.deepEqual(ids('https://example.com/?next=%2Fhome&lang=en'), []);
+    assert.deepEqual(ids('https://www.google.com/url?q=https://example.com/'), []);
+  });
+});

@@ -24,6 +24,7 @@ import { decodePng, PngDecodeError } from './render/png-decode.js';
 import { renderTerminal } from './render/terminal.js';
 import { renderSvg } from './render/svg.js';
 import { renderPng } from './render/png.js';
+import { MAX_MARGIN } from './render/color.js';
 import { buildWifiPayload, normalizeWifiSecurity } from './presets/wifi.js';
 import { buildVCard } from './presets/vcard.js';
 import { decodeQrPng } from './decode/from-png.js';
@@ -95,8 +96,9 @@ const OUTPUT_OPTIONS_HELP = `Output options (all commands):
   -o, --output <file>   Save to a file instead of printing; the extension
                         picks the format (.png or .svg)
   -e, --ecc <L|M|Q|H>   Error correction level (default: M)
-  -s, --scale <n>       Pixels per module for PNG/SVG (default: 10)
-  -m, --margin <n>      Quiet zone in modules (default: 4)
+  -s, --scale <n>       Pixels per module for PNG/SVG (default: 10); a PNG
+                        can be at most 4096 x 4096 pixels
+  -m, --margin <n>      Quiet zone in modules (default: 4, max 100)
       --fg <hex>        Foreground colour for PNG/SVG (default: #000000)
       --bg <hex>        Background colour for PNG/SVG (default: #ffffff)
       --ascii           Print with "##" instead of Unicode half blocks
@@ -272,9 +274,10 @@ Example:
 
 export const HELP = COMMANDS.text.help;
 
-function parseInteger(name, value, min) {
-  if (!/^-?\d+$/.test(value) || Number(value) < min) {
-    throw new UsageError(`--${name} must be an integer >= ${min}, got ${JSON.stringify(value)}`);
+function parseInteger(name, value, min, max = Infinity) {
+  if (!/^-?\d+$/.test(value) || Number(value) < min || Number(value) > max) {
+    const range = max === Infinity ? `>= ${min}` : `between ${min} and ${max}`;
+    throw new UsageError(`--${name} must be an integer ${range}, got ${JSON.stringify(value)}`);
   }
   return Number(value);
 }
@@ -363,7 +366,7 @@ export function parseCliArgs(argv) {
     ecc,
     eccExplicit: values.ecc !== undefined,
     scale: parseInteger('scale', values.scale, 1),
-    margin: parseInteger('margin', values.margin, 0),
+    margin: parseInteger('margin', values.margin, 0, MAX_MARGIN),
     fg: style.fg,
     bg: style.bg,
     style,

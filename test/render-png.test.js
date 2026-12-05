@@ -87,3 +87,25 @@ describe('renderPng', () => {
     assert.throws(() => renderPng([[T]], { bg: 'white' }), RangeError);
   });
 });
+
+describe('output size limits', () => {
+  const matrix = encode('size limit').matrix; // version 1: 21 modules, 29 with the default margin
+
+  test('an image larger than 4096 x 4096 pixels is refused before any memory is allocated', () => {
+    const started = performance.now();
+    assert.throws(() => renderPng(matrix, { scale: 100000 }), /too large.*4096/);
+    assert.throws(() => renderPng(matrix, { scale: 100000, shape: 'dots' }), /too large/);
+    assert.ok(performance.now() - started < 1000, 'refused quickly');
+  });
+
+  test('right at the limit still works', () => {
+    const png = renderPng(matrix, { scale: 141 }); // 29 * 141 = 4089 pixels
+    assert.equal(png.readUInt32BE(16), 4089);
+    assert.throws(() => renderPng(matrix, { scale: 142 }), /too large/); // 4118
+  });
+
+  test('the margin is at most 100 modules, in every output', () => {
+    assert.ok(renderPng(matrix, { scale: 1, margin: 100 }).length > 0);
+    assert.throws(() => renderPng(matrix, { scale: 1, margin: 101 }), /margin/);
+  });
+});

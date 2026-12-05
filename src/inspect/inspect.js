@@ -30,6 +30,35 @@ const META_KEYS = ['version', 'ecc', 'mask', 'errorsCorrected', 'encoding', 'eci
 
 const finding = (id, severity, title, detail, where = 'payload') => ({ id, severity, title, detail, where });
 
+/** Redirect services ("google.com/url?q=...") pass the real target as a parameter. */
+const MAX_REDIRECT_DEPTH = 3;
+const MAX_REDIRECT_TARGETS = 20;
+const REDIRECT_TARGET_RE = /^(?:https?:\/\/|www\.)/i;
+
+/**
+ * The URL checks for `raw`, plus the same checks for every link found in its
+ * query parameters, a few levels deep. Bounded: at most MAX_REDIRECT_TARGETS
+ * nested links in total, however the payload is built.
+ */
+function inspectUrlAndRedirects(raw, where, budget = { left: MAX_REDIRECT_TARGETS }, depth = 0) {
+  const findings = inspectUrl(raw, where);
+  if (depth >= MAX_REDIRECT_DEPTH) return findings;
+  let params;
+  try {
+    params = new URL(/^www\./i.test(raw) ? `https://${raw}` : raw).searchParams;
+  } catch {
+    return findings;
+  }
+  for (const value of params.values()) {
+    if (budget.left <= 0) break;
+    if (!REDIRECT_TARGET_RE.test(value)) continue;
+    budget.left--;
+    const target = /^www\./i.test(value) ? `https://${value}` : value;
+    findings.push(...inspectUrlAndRedirects(target, 'redirect target', budget, depth + 1));
+  }
+  return findings;
+}
+
 /** @param {Array<{id: string, severity: string}>} findings */
 export function verdictFor(findings) {
   let max = 0;
@@ -113,16 +142,30 @@ export function inspectPayload(text, meta = {}) {
   if (typeof text !== 'string') throw new TypeError('text must be a string');
   const payload = classifyPayload(text);
   const findings = [...inspectText(text)];
+  const redirectBudget = { left: MAX_REDIRECT_TARGETS }; // shared by every link in the payload
 
   switch (payload.type) {
     case 'url':
       if (payload.noScheme) {
         findings.push(finding('url-no-scheme', 'low', 'Web address without a scheme', 'The scanning app decides how to open it; most treat it as a link.'));
       }
-      findings.push(...inspectUrl(payload.urlText, 'payload'));
+      findings.push(...inspectUrlAndRedirects(payload.urlText, 'payload', redirectBudget));
       break;
     case 'wifi':
       findings.push(...wifiFindings(payload.wifi));
+      break;
+    case 'phone':
+      // Phones run "*" and "#" sequences (MMI/USSD codes) as commands: *21*number# forwards every call.
+      if (/[*#]/.test(payload.phone.number)) {
+        findings.push(
+          finding(
+            'phone-service-code',
+            'medium',
+            'Phone code with * or #',
+            `Dialling "${payload.phone.number}" sends a command to the phone or the network, for example to forward your calls to another number, instead of calling someone.`,
+          ),
+        );
+      }
       break;
     case 'sms':
       if (payload.sms.body !== '') {
@@ -141,8 +184,19 @@ export function inspectPayload(text, meta = {}) {
       break;
   }
 
+  if (payload.share) {
+    findings.push(
+      finding(
+        'network-share',
+        'medium',
+        'Link to a network share',
+        `Opening it makes the device connect to "${payload.share.host}" for files. On Windows that can send your sign-in name and a hash of your password to that server.`,
+      ),
+    );
+  }
+
   for (const { url, where } of payload.embeddedUrls) {
-    findings.push(...inspectUrl(/^www\./i.test(url) ? `https://${url}` : url, where));
+    findings.push(...inspectUrlAndRedirects(/^www\./i.test(url) ? `https://${url}` : url, where, redirectBudget));
   }
   findings.push(...metaFindings(meta));
 
