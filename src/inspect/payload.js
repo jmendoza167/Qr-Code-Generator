@@ -26,8 +26,12 @@ const BARE_DOMAIN_RE =
  */
 /** An IPv4 address with a port or a path: "192.168.1.1/login". On its own it could be anything, so it stays text. */
 const BARE_IP_RE = /^\d{1,3}(?:\.\d{1,3}){3}(?::\d{1,5}(?:[/?#]\S*)?|[/?#]\S*)$/;
-/** A protocol-relative link, "//host/path": the same as https:// to anything that resolves it. */
-const PROTOCOL_RELATIVE_RE = /^\/\/[^\s/?#\\@]*\.[^\s/?#\\]*(?:[/?#]\S*)?$/;
+/**
+ * A protocol-relative link, "//host/path": the same as https:// to anything
+ * that resolves it. The host is one character class with nothing after it
+ * that can also match it, so the match is linear; the caller checks for a dot.
+ */
+const PROTOCOL_RELATIVE_RE = /^\/\/([^\s/?#\\]+)(?:[/?#]\S*)?$/;
 /** A Windows network path, "\\server\share": opening it connects to that server. */
 const UNC_PATH_RE = /^\\\\([^\s\\/]+)/;
 const BARE_USERINFO_RE =
@@ -192,7 +196,7 @@ export function classifyPayload(text) {
   if (BARE_DOMAIN_RE.test(trimmed) || BARE_IP_RE.test(trimmed) || (!hasScheme && BARE_USERINFO_RE.test(trimmed))) {
     return { ...base, type: 'url', noScheme: true, urlText: `https://${trimmed}` };
   }
-  if (PROTOCOL_RELATIVE_RE.test(trimmed)) return { ...base, type: 'url', noScheme: true, urlText: `https:${trimmed}` };
+  if (PROTOCOL_RELATIVE_RE.exec(trimmed)?.[1].includes('.')) return { ...base, type: 'url', noScheme: true, urlText: `https:${trimmed}` };
   const unc = trimmed.match(UNC_PATH_RE);
   if (unc) return { ...base, share: { host: unc[1] } };
 

@@ -79,6 +79,12 @@ describe('inspector worst cases finish in linear time', () => {
     'URL with heavy percent-encoding': `inspectPayload('https://a.example/' + '%41'.repeat(${N / 3}))`,
     'bare-domain test that fails at the end': `inspectPayload('a.'.repeat(${N / 2}) + '!')`,
     'scheme-like prefix without a colon': `inspectPayload('a'.repeat(${N}))`,
+    'protocol-relative link full of dots': `inspectPayload('//.' + '.'.repeat(${N}) + '\\\\x')`,
+    'protocol-relative link with a line break': `inspectPayload('//a' + '.a'.repeat(${N / 2}) + '\\nx')`,
+    'fake host before @ that fails at the end': `inspectPayload('a.b@' + 'a.'.repeat(${N / 2}) + '\\\\')`,
+    'IP-like digits that fail at the end': `inspectPayload('1.1.1.1:1' + '/1'.repeat(${N / 2}) + ' x')`,
+    'network path full of backslashes': `inspectPayload('\\\\\\\\' + 'a'.repeat(${N}) + ' x')`,
+    'redirects nested in every parameter': `inspectPayload('https://a.example/?' + 'u=https://b.example/%3Fu%3Dhttps://c.example/&'.repeat(${N / 50}))`,
     'control characters': `inspectText('\\u001b'.repeat(${N}))`,
     'bidi characters': `inspectText('\\u202e'.repeat(${N}))`,
   };
