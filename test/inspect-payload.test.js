@@ -250,3 +250,18 @@ describe('phone codes that run a command', () => {
     }
   });
 });
+
+describe('addresses without a scheme that hide the real site', () => {
+  test('a fake host before @ is caught without https:// too', () => {
+    for (const text of ['paypal.com@evil.example/login', 'paypal.com@evil.example?x=1', 'www.paypal.com:443@evil.example/', 'a@evil.example:8080', 'paypal.com%40x@evil.example/']) {
+      assert.equal(classifyPayload(text).type, 'url', text);
+      assert.equal(severity(text, 'url-credentials'), 'high', text);
+    }
+  });
+
+  test('an email address is still just text', () => {
+    for (const text of ['someone@example.com', 'first.last@example.co.uk', 'Write to someone@example.com/sales']) {
+      assert.notEqual(classifyPayload(text).type, 'url', text);
+    }
+  });
+});

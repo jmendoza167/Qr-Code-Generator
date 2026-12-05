@@ -20,6 +20,13 @@ const SCHEME_RE = /^([a-z][a-z0-9+.-]*):/i;
 const BARE_DOMAIN_RE =
   /^(?:[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}-]{0,61}[\p{L}\p{M}\p{N}])?\.)+(?:xn--[a-z0-9-]{1,59}|\p{L}[\p{L}\p{M}]{1,62})(?::\d{1,5})?(?:[/?#][^\s]*)?$/iu;
 /**
+ * Something before "@", then a domain, then a port or a path, without a
+ * scheme: "paypal.com@evil.example/login". Phones open it as a link to
+ * evil.example. The port or path is required, so an email address stays text.
+ */
+const BARE_USERINFO_RE =
+  /^[^\s/?#@\\]+@(?:[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}-]{0,61}[\p{L}\p{M}\p{N}])?\.)+(?:xn--[a-z0-9-]{1,59}|\p{L}[\p{L}\p{M}]{1,62})(?::\d{1,5}(?:[/?#][^\s]*)?|[/?#][^\s]*)$/iu;
+/**
  * URLs inside free text: http(s):// or www. up to whitespace or a quote/bracket.
  * Linear: a fixed prefix followed by one greedy character class.
  */
@@ -172,7 +179,10 @@ export function classifyPayload(text) {
   }
 
   // Before the scheme test: in "example.com:8080" the part before the colon looks like one.
-  if (BARE_DOMAIN_RE.test(trimmed)) return { ...base, type: 'url', noScheme: true, urlText: `https://${trimmed}` };
+  // A real scheme ("mailto:a@b.co?x") has no dot; "paypal.com:443@evil.example/" only looks like one.
+  const leading = trimmed.match(SCHEME_RE)?.[1];
+  const hasScheme = leading !== undefined && !leading.includes('.');
+  if (BARE_DOMAIN_RE.test(trimmed) || (!hasScheme && BARE_USERINFO_RE.test(trimmed))) return { ...base, type: 'url', noScheme: true, urlText: `https://${trimmed}` };
 
   const schemeMatch = trimmed.match(SCHEME_RE);
   if (schemeMatch) {
