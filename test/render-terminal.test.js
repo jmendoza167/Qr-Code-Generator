@@ -50,3 +50,11 @@ describe('renderTerminal: validation', () => {
     assert.throws(() => renderTerminal([[T]], { margin: -1 }), RangeError);
   });
 });
+
+describe('margin limit', () => {
+  test('a margin above 100 modules is refused', async () => {
+    const { renderTerminal } = await import('../src/render/terminal.js');
+    const { encode } = await import('../src/core/qr.js');
+    assert.throws(() => renderTerminal(encode('x').matrix, { margin: 101 }), /margin/);
+  });
+});

@@ -87,8 +87,8 @@ The file extension picks the format. `-s` is pixels per module, `-m` the quiet z
 | --- | --- | --- |
 | `-o, --output <file>` | Save to a file; `.png` or `.svg` | terminal |
 | `-e, --ecc <L\|M\|Q\|H>` | Error correction level | `M` |
-| `-s, --scale <n>` | Pixels per module (PNG/SVG) | `10` |
-| `-m, --margin <n>` | Quiet zone in modules | `4` |
+| `-s, --scale <n>` | Pixels per module (PNG/SVG); a PNG can be at most 4096 x 4096 pixels | `10` |
+| `-m, --margin <n>` | Quiet zone in modules, at most 100 | `4` |
 | `--fg <hex>` | Foreground colour (PNG/SVG) | `#000000` |
 | `--bg <hex>` | Background colour (PNG/SVG) | `#ffffff` |
 | `--ascii` | Print with `##` instead of half blocks | |

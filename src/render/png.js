@@ -19,6 +19,7 @@
  */
 import { deflateSync } from 'node:zlib';
 import { parseColor, checkRenderOptions } from './color.js';
+import { MAX_IMAGE_DIMENSION } from './image-limits.js';
 import { normalizeStyle, buildShapes, shapeBounds, pointInShape, gradientBox, gradientT } from './style.js';
 
 const SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -83,6 +84,13 @@ function ihdrChunk(width, height, bitDepth, colorType) {
 export function renderPng(matrix, options = {}) {
   const { scale = 10, margin = 4, fg, bg, shape, finder, finderColor, gradient, gradientDir, logo } = options;
   checkRenderOptions({ scale, margin });
+  // Before any pixel buffer exists: a styled image needs about 6 bytes per pixel.
+  const pixels = (matrix.length + 2 * margin) * scale;
+  if (pixels > MAX_IMAGE_DIMENSION) {
+    throw new RangeError(
+      `The PNG would be ${pixels} x ${pixels} pixels, which is too large: the limit is ${MAX_IMAGE_DIMENSION} x ${MAX_IMAGE_DIMENSION}. Use a smaller scale or margin`,
+    );
+  }
   const style = normalizeStyle({ shape, finder, finderColor, gradient, gradientDir, fg, bg });
   if (logo && !logo.image) {
     throw new RangeError('PNG output needs a PNG logo (SVG logos are only supported in SVG output)');

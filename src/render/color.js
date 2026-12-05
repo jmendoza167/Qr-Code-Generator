@@ -19,12 +19,15 @@ export function parseColor(input) {
   };
 }
 
+/** Widest quiet zone accepted, in modules. The standard asks for 4; more only costs memory. */
+export const MAX_MARGIN = 100;
+
 /** Validation shared by every renderer. */
 export function checkRenderOptions({ scale, margin }) {
   if (scale !== undefined && (!Number.isInteger(scale) || scale < 1)) {
     throw new RangeError(`scale must be a positive integer, got ${scale}`);
   }
-  if (margin !== undefined && (!Number.isInteger(margin) || margin < 0)) {
-    throw new RangeError(`margin must be a non-negative integer, got ${margin}`);
+  if (margin !== undefined && (!Number.isInteger(margin) || margin < 0 || margin > MAX_MARGIN)) {
+    throw new RangeError(`margin must be an integer from 0 to ${MAX_MARGIN} modules, got ${margin}`);
   }
 }
