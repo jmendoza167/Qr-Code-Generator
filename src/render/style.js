@@ -17,7 +17,7 @@
  * role is 'data' (fg or gradient) or 'finder' (finder colour, if any).
  */
 import { parseColor } from './color.js';
-import { ALIGNMENT_POSITIONS } from '../core/tables.js';
+import { alignmentCentres } from '../core/matrix.js';
 
 export const SHAPES = ['square', 'rounded', 'dots'];
 export const FINDER_STYLES = ['square', 'rounded', 'circle'];
@@ -94,8 +94,8 @@ export function buildShapes(matrix, style) {
   const height = matrix.length;
   const width = matrix[0].length;
   const size = height;
-  const alignmentCentres = size >= 21 && (size - 17) % 4 === 0
-    ? getAlignmentCentres(size).filter(([r, c]) => {
+  const alignments = size >= 21 && (size - 17) % 4 === 0
+    ? alignmentCentres((size - 17) / 4).filter(([r, c]) => {
       // A logo may clear part or all of the pattern. Draw surviving modules individually.
       for (let dr = -2; dr <= 2; dr++) {
         for (let dc = -2; dc <= 2; dc++) {
@@ -105,7 +105,7 @@ export function buildShapes(matrix, style) {
       return true;
     })
     : [];
-  const inAlignment = (r, c) => alignmentCentres.some(([ar, ac]) => Math.abs(r - ar) <= 2 && Math.abs(c - ac) <= 2);
+  const inAlignment = (r, c) => alignments.some(([ar, ac]) => Math.abs(r - ar) <= 2 && Math.abs(c - ac) <= 2);
   const dark = (r, c) =>
     r >= 0 && r < height && c >= 0 && c < width && matrix[r][c] && !isFinderModule(size, r, c) && !inAlignment(r, c);
   const shapes = [];
@@ -127,7 +127,7 @@ export function buildShapes(matrix, style) {
   // Alignment patterns are kept solid (in the finder style, data colour):
   // scanners locate them to correct perspective, and a 5x5 pattern made of
   // loose dots is easy to miss.
-  for (const [r, c] of alignmentCentres) pushConcentric(shapes, style.finder, r - 2, c - 2, 5, 'data');
+  for (const [r, c] of alignments) pushConcentric(shapes, style.finder, r - 2, c - 2, 5, 'data');
 
   if (size >= 21) {
     for (const [r0, c0] of [
@@ -139,22 +139,6 @@ export function buildShapes(matrix, style) {
     }
   }
   return shapes;
-}
-
-/** Centres (row, col) of the alignment patterns of a symbol of this size. */
-export function getAlignmentCentres(size) {
-  const version = (size - 17) / 4;
-  const positions = ALIGNMENT_POSITIONS[version] ?? [];
-  const first = positions[0];
-  const last = positions[positions.length - 1];
-  const centres = [];
-  for (const r of positions) {
-    for (const c of positions) {
-      const overlapsFinder = (r === first && c === first) || (r === first && c === last) || (r === last && c === first);
-      if (!overlapsFinder) centres.push([r, c]);
-    }
-  }
-  return centres;
 }
 
 /** Emit the primitives for one horizontal run of dark data modules. */

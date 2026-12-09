@@ -75,23 +75,34 @@ function drawTimingPatterns(matrix) {
 }
 
 /**
- * 5x5 alignment patterns (dark centre, light ring, dark border) at every
- * pair of coordinates from the table, except the three spots covered by
- * finder patterns. Where one crosses a timing pattern the modules agree
- * by design (the centres are always at even coordinates).
+ * Centres [row, col] of the alignment patterns: every pair of coordinates
+ * from the table, except the three spots covered by finder patterns. Empty
+ * for a version outside 1..40.
  */
-function drawAlignmentPatterns(matrix) {
-  const positions = ALIGNMENT_POSITIONS[matrix.version];
+export function alignmentCentres(version) {
+  const positions = ALIGNMENT_POSITIONS[version] ?? [];
   const first = positions[0];
   const last = positions[positions.length - 1];
+  const centres = [];
   for (const r of positions) {
     for (const c of positions) {
       const overlapsFinder = (r === first && c === first) || (r === first && c === last) || (r === last && c === first);
-      if (overlapsFinder) continue;
-      for (let dr = -2; dr <= 2; dr++) {
-        for (let dc = -2; dc <= 2; dc++) {
-          setFunctionModule(matrix, r + dr, c + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
-        }
+      if (!overlapsFinder) centres.push([r, c]);
+    }
+  }
+  return centres;
+}
+
+/**
+ * 5x5 alignment patterns (dark centre, light ring, dark border). Where one
+ * crosses a timing pattern the modules agree by design (the centres are
+ * always at even coordinates).
+ */
+function drawAlignmentPatterns(matrix) {
+  for (const [r, c] of alignmentCentres(matrix.version)) {
+    for (let dr = -2; dr <= 2; dr++) {
+      for (let dc = -2; dc <= 2; dc++) {
+        setFunctionModule(matrix, r + dr, c + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
       }
     }
   }

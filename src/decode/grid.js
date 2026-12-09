@@ -15,8 +15,7 @@
  * this size, so the caller can try the next estimate or the next triple
  * without ever reading format bits out of random pixels.
  */
-import { createMatrix } from '../core/matrix.js';
-import { ALIGNMENT_POSITIONS } from '../core/tables.js';
+import { alignmentCentres, createMatrix } from '../core/matrix.js';
 import { getSize, MIN_VERSION, MAX_VERSION } from '../core/version.js';
 
 /** Symbol sizes worth trying for a triple, most likely first (at most two). */
@@ -68,7 +67,7 @@ const templateCache = new Map();
  * finder style rounds them off.
  */
 function checkedModules(version) {
-  let cached = templateCache.get(version);
+  const cached = templateCache.get(version);
   if (cached) return cached;
   const template = createMatrix(version);
   const { size } = template;
@@ -79,22 +78,15 @@ function checkedModules(version) {
     add(i, 6);
   }
   add(size - 8, 8);
-  const centres = ALIGNMENT_POSITIONS[version];
-  const first = centres[0];
-  const last = centres[centres.length - 1];
-  for (const r of centres) {
-    for (const c of centres) {
-      if ((r === first && c === first) || (r === first && c === last) || (r === last && c === first)) continue;
-      for (let dr = -2; dr <= 2; dr++) {
-        for (let dc = -2; dc <= 2; dc++) {
-          if (dr * dr + dc * dc <= 4 && (r + dr !== 6 || c + dc < 8) && (c + dc !== 6 || r + dr < 8)) add(r + dr, c + dc);
-        }
+  for (const [r, c] of alignmentCentres(version)) {
+    for (let dr = -2; dr <= 2; dr++) {
+      for (let dc = -2; dc <= 2; dc++) {
+        if (dr * dr + dc * dc <= 4 && (r + dr !== 6 || c + dc < 8) && (c + dc !== 6 || r + dr < 8)) add(r + dr, c + dc);
       }
     }
   }
-  cached = { positions };
-  templateCache.set(version, cached);
-  return cached;
+  templateCache.set(version, positions);
+  return positions;
 }
 
 /**
@@ -104,7 +96,7 @@ function checkedModules(version) {
  */
 export function functionPatternMismatch(modules) {
   const version = (modules.length - 17) / 4;
-  const { positions } = checkedModules(version);
+  const positions = checkedModules(version);
   let wrong = 0;
   for (const [r, c, expected] of positions) if ((modules[r][c] ? 1 : 0) !== expected) wrong++;
   return wrong / positions.length;
