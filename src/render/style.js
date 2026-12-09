@@ -302,14 +302,6 @@ export function gradientT(direction, x, y, box) {
   return Math.min(1, Math.max(0, t));
 }
 
-/** Linear interpolation between the two stops. */
-export function gradientColor(gradient, t) {
-  const a = parseColor(gradient.from);
-  const b = parseColor(gradient.to);
-  const mix = (p, q) => Math.round(p + (q - p) * t);
-  return { r: mix(a.r, b.r), g: mix(a.g, b.g), b: mix(a.b, b.b) };
-}
-
 /** Relative luminance as defined by WCAG 2. */
 export function relativeLuminance(hex) {
   const { r, g, b } = parseColor(hex);

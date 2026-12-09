@@ -9,10 +9,10 @@
  * `index` selects the row in the block tables below.
  */
 export const ECC_LEVELS = Object.freeze({
-  L: Object.freeze({ name: 'L', index: 0, formatBits: 0b01, recovery: '~7%' }),
-  M: Object.freeze({ name: 'M', index: 1, formatBits: 0b00, recovery: '~15%' }),
-  Q: Object.freeze({ name: 'Q', index: 2, formatBits: 0b11, recovery: '~25%' }),
-  H: Object.freeze({ name: 'H', index: 3, formatBits: 0b10, recovery: '~30%' }),
+  L: Object.freeze({ name: 'L', index: 0, formatBits: 0b01 }),
+  M: Object.freeze({ name: 'M', index: 1, formatBits: 0b00 }),
+  Q: Object.freeze({ name: 'Q', index: 2, formatBits: 0b11 }),
+  H: Object.freeze({ name: 'H', index: 3, formatBits: 0b10 }),
 });
 
 /**

@@ -3,7 +3,7 @@
  * character count indicator is, and how many characters a symbol can hold.
  * (ISO/IEC 18004 sections 7.3, 7.4 and Table 7.)
  */
-import { ALPHANUMERIC_CHARSET, MODES } from './tables.js';
+import { MODES } from './tables.js';
 import { getDataCodewords, assertVersion } from './version.js';
 
 const NUMERIC_RE = /^[0-9]+$/;
@@ -99,5 +99,3 @@ export function getCapacity(version, ecc, mode) {
       throw new RangeError(`unknown mode ${JSON.stringify(mode)}`);
   }
 }
-
-export { ALPHANUMERIC_CHARSET };

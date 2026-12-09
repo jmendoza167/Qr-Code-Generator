@@ -272,8 +272,6 @@ Example:
   },
 };
 
-export const HELP = COMMANDS.text.help;
-
 function parseInteger(name, value, min, max = Infinity) {
   if (!/^-?\d+$/.test(value) || Number(value) < min || Number(value) > max) {
     const range = max === Infinity ? `>= ${min}` : `between ${min} and ${max}`;
@@ -367,8 +365,6 @@ export function parseCliArgs(argv) {
     eccExplicit: values.ecc !== undefined,
     scale: parseInteger('scale', values.scale, 1),
     margin: parseInteger('margin', values.margin, 0, MAX_MARGIN),
-    fg: style.fg,
-    bg: style.bg,
     style,
     logo,
     ascii: values.ascii,

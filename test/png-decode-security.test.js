@@ -7,7 +7,8 @@ import { spawnSync } from 'node:child_process';
 import { createDeflate, deflateSync } from 'node:zlib';
 import { once } from 'node:events';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { decodePng, PngDecodeError, MAX_PNG_DIMENSION, MAX_PNG_PIXELS } from '../src/render/png-decode.js';
+import { decodePng, PngDecodeError } from '../src/render/png-decode.js';
+import { MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS } from '../src/render/image-limits.js';
 import { makeNoiseImage, encodeWithPngjs } from './helpers/fixtures.js';
 import { buildPng, ihdr } from './helpers/png-chunks.js';
 
@@ -99,7 +100,7 @@ describe('decodePng: decompression bombs', () => {
   });
 
   test('a bomb hidden behind an oversized declared size is rejected before inflating', () => {
-    for (const [width, height] of [[20000, 20000], [0xffffffff, 0xffffffff], [MAX_PNG_DIMENSION + 1, 1], [1, MAX_PNG_DIMENSION + 1]]) {
+    for (const [width, height] of [[20000, 20000], [0xffffffff, 0xffffffff], [MAX_IMAGE_DIMENSION + 1, 1], [1, MAX_IMAGE_DIMENSION + 1]]) {
       const outcome = decodeInChild(png(width, height, zeros));
       assert.equal(outcome.name, 'PngDecodeError', `${width}x${height}`);
       assert.match(outcome.message, /too large/, `${width}x${height}`);
@@ -130,8 +131,8 @@ describe('decodePng: declared dimensions are validated before inflating', () => 
   const tiny = deflateSync(Buffer.alloc(5));
 
   test('the cap is 4096 x 4096 (16 megapixels)', () => {
-    assert.equal(MAX_PNG_DIMENSION, 4096);
-    assert.equal(MAX_PNG_PIXELS, 16 * 1024 * 1024);
+    assert.equal(MAX_IMAGE_DIMENSION, 4096);
+    assert.equal(MAX_IMAGE_PIXELS, 16 * 1024 * 1024);
   });
 
   test('oversized width, height or both are rejected with a clear error', () => {

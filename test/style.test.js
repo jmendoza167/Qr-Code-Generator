@@ -7,7 +7,6 @@ import {
   contrastRatio,
   checkContrast,
   gradientT,
-  gradientColor,
   pointInShape,
   shapeBounds,
 } from '../src/render/style.js';
@@ -237,13 +236,6 @@ describe('gradient maths', () => {
     assert.equal(gradientT('radial', 14.5, 14.5, box), 0);
     assert.ok(Math.abs(gradientT('radial', 4, 4, box) - 1) < 1e-9);
     assert.equal(gradientT('horizontal', 100, 0, box), 1); // clamped
-  });
-
-  test('gradientColor interpolates between the two stops', () => {
-    const g = { from: '#000000', to: '#ff00ff', direction: 'horizontal' };
-    assert.deepEqual(gradientColor(g, 0), { r: 0, g: 0, b: 0 });
-    assert.deepEqual(gradientColor(g, 1), { r: 255, g: 0, b: 255 });
-    assert.deepEqual(gradientColor(g, 0.5), { r: 128, g: 0, b: 128 });
   });
 });
 

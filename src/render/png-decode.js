@@ -24,10 +24,6 @@ export class PngDecodeError extends Error {
   }
 }
 
-/** Largest PNG accepted: 4096 x 4096, 16 megapixels in total (shared with the QR decoder). */
-export const MAX_PNG_DIMENSION = MAX_IMAGE_DIMENSION;
-export const MAX_PNG_PIXELS = MAX_IMAGE_PIXELS;
-
 const SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const CHANNELS = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
 
@@ -82,9 +78,9 @@ export function decodePng(bytes) {
   if (width === 0 || height === 0) {
     throw new PngDecodeError(`The logo PNG has no pixels (its size is ${width}x${height})`);
   }
-  if (width > MAX_PNG_DIMENSION || height > MAX_PNG_DIMENSION || width * height > MAX_PNG_PIXELS) {
+  if (width > MAX_IMAGE_DIMENSION || height > MAX_IMAGE_DIMENSION || width * height > MAX_IMAGE_PIXELS) {
     throw new PngDecodeError(
-      `The logo PNG is too large (${width}x${height}): the limit is ${MAX_PNG_DIMENSION}x${MAX_PNG_DIMENSION} pixels. Resize it first`,
+      `The logo PNG is too large (${width}x${height}): the limit is ${MAX_IMAGE_DIMENSION}x${MAX_IMAGE_DIMENSION} pixels. Resize it first`,
     );
   }
   if (interlace !== 0) throw new PngDecodeError('Interlaced PNGs are not supported: re-save the logo without interlacing (Adam7)');

@@ -18,8 +18,6 @@ const SECURITY_ALIASES = {
   open: 'nopass',
 };
 
-export const WIFI_SECURITY_TYPES = ['WPA', 'WEP', 'nopass'];
-
 /** "wpa2" -> "WPA", "none" -> "nopass"; undefined -> "WPA". */
 export function normalizeWifiSecurity(input) {
   if (input === undefined || input === null || input === '') return 'WPA';

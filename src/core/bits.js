@@ -23,11 +23,6 @@ export class BitBuffer {
     return this.#bits.length;
   }
 
-  /** The bit at position i (0 = first appended). */
-  at(i) {
-    return this.#bits[i];
-  }
-
   /** Pack into bytes, MSB first; the final byte is zero-padded on the right. */
   toBytes() {
     const bytes = new Uint8Array(Math.ceil(this.#bits.length / 8));
