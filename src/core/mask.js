@@ -158,8 +158,7 @@ export function computePenalty(modules) {
  */
 export function chooseMask(matrix, ecc, forcedMask) {
   if (forcedMask !== undefined) {
-    assertMask(forcedMask);
-    applyMask(matrix, forcedMask);
+    applyMask(matrix, forcedMask); // validates the mask before touching the matrix
     drawFormatInfo(matrix, ecc, forcedMask);
     return { mask: forcedMask, penalty: computePenalty(matrix.modules) };
   }

@@ -19,7 +19,7 @@ import { getCharCountBits, getDataBitLength } from '../core/mode.js';
 import { assertVersion } from '../core/version.js';
 import { QrDecodeError, UnsupportedContentError } from './errors.js';
 
-const MODE_NAMES = { 1: 'numeric', 2: 'alphanumeric', 4: 'byte', 7: 'eci', 8: 'kanji' };
+const MODE_NAMES = { 1: 'numeric', 2: 'alphanumeric', 4: 'byte', 7: 'eci' };
 const UNSUPPORTED_MODES = {
   3: 'structured append',
   5: 'FNC1 (first position)',
@@ -136,7 +136,7 @@ export function decodeSegments(codewords, version) {
       eci = designator;
       continue;
     }
-    if (mode === undefined || mode === 'kanji') {
+    if (mode === undefined) {
       const name = UNSUPPORTED_MODES[indicator] ?? 'reserved';
       throw new UnsupportedContentError(`Mode indicator ${indicator.toString(2).padStart(4, '0')} (${name}) is not supported`, {
         modeIndicator: indicator,
