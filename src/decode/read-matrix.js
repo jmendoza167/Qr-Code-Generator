@@ -45,6 +45,12 @@ function readBits(modules, positions) {
   return value;
 }
 
+/** Both copies of the format information, decoded: { ecc, mask, bitErrors }. */
+export function readFormat(modules) {
+  const positions = formatInfoPositions(modules.length);
+  return decodeFormat([0, 1].map((copy) => readBits(modules, positions.map((pair) => pair[copy]))));
+}
+
 /** Interleaved codeword sequence -> per-block arrays (data followed by EC), reverse of interleaveBlocks. */
 function deinterleave(codewords, layout) {
   const lengths = [];
@@ -88,8 +94,7 @@ export function readMatrix(modules) {
   const size = modules.length;
   const template = createMatrix(version);
 
-  const formatReadings = [0, 1].map((copy) => readBits(modules, formatInfoPositions(size).map((pair) => pair[copy])));
-  const format = decodeFormat(formatReadings);
+  const format = readFormat(modules);
 
   let versionBitErrors = null;
   if (version >= 7) {

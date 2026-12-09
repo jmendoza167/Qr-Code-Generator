@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import {
   planLogo,
   encodeWithLogo,
-  hasCentreAlignmentPattern,
   centreAlignmentPattern,
   NoRoomForLogoError,
   DEFAULT_LOGO_SIZE,
@@ -107,7 +106,7 @@ describe('planLogo: never covers function patterns (except a centre alignment pa
   test('centreAlignmentPattern matches the alignment table', () => {
     const expected = [7, 8, 9, 10, 11, 12, 13, 21, 22, 23, 24, 25, 26, 27, 35, 37, 38, 40];
     const actual = [];
-    for (let v = 1; v <= 40; v++) if (hasCentreAlignmentPattern(v)) actual.push(v);
+    for (let v = 1; v <= 40; v++) if (centreAlignmentPattern(v) !== null) actual.push(v);
     assert.deepEqual(actual, expected);
     assert.equal(centreAlignmentPattern(7), 22); // exactly centred
     assert.equal(centreAlignmentPattern(40), 86); // centre module (88,88) is on its edge

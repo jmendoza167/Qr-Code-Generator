@@ -12,11 +12,11 @@
  * bottom-right corner to correct perspective, never the central ones, so
  * that single pattern may be covered; the plan says so in its notes.
  */
-import { createMatrix, dataModulePositions, formatInfoPositions } from '../core/matrix.js';
+import { createMatrix, dataModulePositions } from '../core/matrix.js';
 import { getBlockLayout, getSize, MAX_VERSION } from '../core/version.js';
 import { ALIGNMENT_POSITIONS } from '../core/tables.js';
 import { encode } from '../core/qr.js';
-import { decodeFormat } from '../decode/format.js';
+import { readFormat } from '../decode/read-matrix.js';
 
 export const DEFAULT_LOGO_SIZE = 20; // percent of the symbol width
 export const MAX_LOGO_SIZE = 30;
@@ -41,10 +41,6 @@ const round4 = (v) => Math.round(v * 10000) / 10000;
 export function centreAlignmentPattern(version) {
   const centre = (getSize(version) - 1) / 2;
   return ALIGNMENT_POSITIONS[version].find((p) => Math.abs(p - centre) <= 2) ?? null;
-}
-
-export function hasCentreAlignmentPattern(version) {
-  return centreAlignmentPattern(version) !== null;
 }
 
 /**
@@ -90,12 +86,7 @@ export function planLogo(matrix, { sizePercent = DEFAULT_LOGO_SIZE, padding = DE
   const version = (size - 17) / 4;
   if (!Number.isInteger(version) || version < 1 || version > 40) throw new RangeError('matrix is not a QR symbol');
   const template = createMatrix(version);
-  const formatPositions = formatInfoPositions(size);
-  const readings = [0, 1].map((copy) => formatPositions.reduce((bits, pair, i) => {
-    const [r, c] = pair[copy];
-    return bits | (matrix[r][c] ? 1 << i : 0);
-  }, 0));
-  const layout = getBlockLayout(version, decodeFormat(readings).ecc);
+  const layout = getBlockLayout(version, readFormat(matrix).ecc);
   const codewords = Array.from({ length: size }, () => new Int16Array(size).fill(-1));
   let bit = 0;
   for (const [r, c] of dataModulePositions(template)) {
@@ -133,7 +124,7 @@ export function planLogo(matrix, { sizePercent = DEFAULT_LOGO_SIZE, padding = DE
       warnings.push(`Logo reduced from ${sizePercent}% to ${Math.round(effective * 10) / 10}% of the code width to ${reasons.join(' and ')}`);
     }
     const notes = [];
-    if (hasCentreAlignmentPattern(version)) {
+    if (centreAlignmentPattern(version) !== null) {
       notes.push(
         `The logo covers the alignment pattern at the centre of this version ${version} symbol; readers do not use that one, but test-scan before printing`,
       );
