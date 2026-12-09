@@ -14,7 +14,7 @@
  */
 import { getBlockLayout } from '../core/version.js';
 import { classifyPayload } from './payload.js';
-import { inspectUrl } from './url-checks.js';
+import { finding, inspectUrl } from './url-checks.js';
 import { inspectText } from './text-checks.js';
 
 export const SEVERITIES = Object.freeze(['none', 'low', 'medium', 'high']);
@@ -28,24 +28,24 @@ export const DISCLAIMER =
 
 const META_KEYS = ['version', 'ecc', 'mask', 'errorsCorrected', 'encoding', 'eci', 'inverted'];
 
-const finding = (id, severity, title, detail, where = 'payload') => ({ id, severity, title, detail, where });
-
 /** Redirect services ("google.com/url?q=...") pass the real target as a parameter. */
 const MAX_REDIRECT_DEPTH = 3;
 const MAX_REDIRECT_TARGETS = 20;
 const REDIRECT_TARGET_RE = /^(?:https?:\/\/|www\.)/i;
 
 /**
- * The URL checks for `raw`, plus the same checks for every link found in its
- * query parameters, a few levels deep. Bounded: at most MAX_REDIRECT_TARGETS
- * nested links in total, however the payload is built.
+ * The URL checks for `raw` ("www." links get https:// in front), plus the
+ * same checks for every link found in its query parameters, a few levels
+ * deep. Bounded: at most MAX_REDIRECT_TARGETS nested links in total, however
+ * the payload is built.
  */
 function inspectUrlAndRedirects(raw, where, budget = { left: MAX_REDIRECT_TARGETS }, depth = 0) {
-  const findings = inspectUrl(raw, where);
+  const url = /^www\./i.test(raw) ? `https://${raw}` : raw;
+  const findings = inspectUrl(url, where);
   if (depth >= MAX_REDIRECT_DEPTH) return findings;
   let params;
   try {
-    params = new URL(/^www\./i.test(raw) ? `https://${raw}` : raw).searchParams;
+    params = new URL(url).searchParams;
   } catch {
     return findings;
   }
@@ -53,8 +53,7 @@ function inspectUrlAndRedirects(raw, where, budget = { left: MAX_REDIRECT_TARGET
     if (budget.left <= 0) break;
     if (!REDIRECT_TARGET_RE.test(value)) continue;
     budget.left--;
-    const target = /^www\./i.test(value) ? `https://${value}` : value;
-    findings.push(...inspectUrlAndRedirects(target, 'redirect target', budget, depth + 1));
+    findings.push(...inspectUrlAndRedirects(value, 'redirect target', budget, depth + 1));
   }
   return findings;
 }
@@ -196,7 +195,7 @@ export function inspectPayload(text, meta = {}) {
   }
 
   for (const { url, where } of payload.embeddedUrls) {
-    findings.push(...inspectUrlAndRedirects(/^www\./i.test(url) ? `https://${url}` : url, where, redirectBudget));
+    findings.push(...inspectUrlAndRedirects(url, where, redirectBudget));
   }
   findings.push(...metaFindings(meta));
 

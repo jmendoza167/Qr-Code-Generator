@@ -11,7 +11,7 @@ import { DANGEROUS_SCHEMES, URL_SHORTENERS, BRANDS, CREDENTIAL_BAIT_WORDS, CONFU
 const MAX_URL_LENGTH = 512;
 const MAX_LABEL_LENGTH = 63;
 
-const finding = (id, severity, title, detail, where) => ({ id, severity, title, detail, where });
+export const finding = (id, severity, title, detail, where = 'payload') => ({ id, severity, title, detail, where });
 
 // ---------------------------------------------------------------------------
 // Punycode (RFC 3492) decoding, so internationalised labels can be analysed

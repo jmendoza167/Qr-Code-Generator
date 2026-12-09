@@ -19,11 +19,6 @@ const SCHEME_RE = /^([a-z][a-z0-9+.-]*):/i;
  */
 const BARE_DOMAIN_RE =
   /^(?:[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}-]{0,61}[\p{L}\p{M}\p{N}])?\.)+(?:xn--[a-z0-9-]{1,59}|\p{L}[\p{L}\p{M}]{1,62})(?::\d{1,5})?(?:[/?#][^\s]*)?$/iu;
-/**
- * Something before "@", then a domain, then a port or a path, without a
- * scheme: "paypal.com@evil.example/login". Phones open it as a link to
- * evil.example. The port or path is required, so an email address stays text.
- */
 /** An IPv4 address with a port or a path: "192.168.1.1/login". On its own it could be anything, so it stays text. */
 const BARE_IP_RE = /^\d{1,3}(?:\.\d{1,3}){3}(?::\d{1,5}(?:[/?#]\S*)?|[/?#]\S*)$/;
 /**
@@ -34,6 +29,11 @@ const BARE_IP_RE = /^\d{1,3}(?:\.\d{1,3}){3}(?::\d{1,5}(?:[/?#]\S*)?|[/?#]\S*)$/
 const PROTOCOL_RELATIVE_RE = /^\/\/([^\s/?#\\]+)(?:[/?#]\S*)?$/;
 /** A Windows network path, "\\server\share": opening it connects to that server. */
 const UNC_PATH_RE = /^\\\\([^\s\\/]+)/;
+/**
+ * Something before "@", then a domain, then a port or a path, without a
+ * scheme: "paypal.com@evil.example/login". Phones open it as a link to
+ * evil.example. The port or path is required, so an email address stays text.
+ */
 const BARE_USERINFO_RE =
   /^[^\s/?#@\\]+@(?:[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}-]{0,61}[\p{L}\p{M}\p{N}])?\.)+(?:xn--[a-z0-9-]{1,59}|\p{L}[\p{L}\p{M}]{1,62})(?::\d{1,5}(?:[/?#][^\s]*)?|[/?#][^\s]*)$/iu;
 /**

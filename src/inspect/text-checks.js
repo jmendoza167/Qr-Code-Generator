@@ -2,6 +2,7 @@
  * Checks that apply to any payload: characters that are invisible or that
  * change how the text is displayed or interpreted.
  */
+import { finding } from './url-checks.js';
 
 /**
  * Bidirectional embeddings, overrides and isolates (U+202A..202E, U+2066..2069).
@@ -19,23 +20,25 @@ export function inspectText(text) {
   const findings = [];
   const bidi = text.match(BIDI_RE);
   if (bidi) {
-    findings.push({
-      id: 'text-bidi',
-      severity: 'high',
-      title: 'Bidirectional override characters',
-      detail: `${bidi.length} invisible character${bidi.length === 1 ? '' : 's'} that can display the text reversed, so what you read is not what gets opened.`,
-      where: 'payload',
-    });
+    findings.push(
+      finding(
+        'text-bidi',
+        'high',
+        'Bidirectional override characters',
+        `${bidi.length} invisible character${bidi.length === 1 ? '' : 's'} that can display the text reversed, so what you read is not what gets opened.`,
+      ),
+    );
   }
   const control = text.match(CONTROL_RE);
   if (control) {
-    findings.push({
-      id: 'text-control',
-      severity: 'medium',
-      title: 'Control characters in the content',
-      detail: `${control.length} control character${control.length === 1 ? '' : 's'} (such as ESC) that a terminal or app may interpret instead of display.`,
-      where: 'payload',
-    });
+    findings.push(
+      finding(
+        'text-control',
+        'medium',
+        'Control characters in the content',
+        `${control.length} control character${control.length === 1 ? '' : 's'} (such as ESC) that a terminal or app may interpret instead of display.`,
+      ),
+    );
   }
   return findings;
 }
