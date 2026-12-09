@@ -39,96 +39,51 @@ function centerFromEnd(c, end) {
 }
 
 /**
- * Walk from (x, startY) up and down through dark-light-dark-light-dark and
- * check the ratio. `maxCount` (the horizontal centre run) bounds every walk.
- * Returns the refined centre y, or null.
+ * Walk from `start` both ways along a line of `length` pixels through
+ * dark-light-dark-light-dark and check the ratio. `dark(i)` reads pixel i of
+ * that line. `maxCount` (the centre run of the row scan) bounds every walk.
+ * Returns the refined centre and the pattern width, or null.
  */
-function crossCheckVertical({ width, height, bits }, x, startY, maxCount, originalTotal) {
-  const dark = (y) => bits[y * width + x] === 1;
+function crossCheck(dark, length, start, maxCount, originalTotal) {
   const limit = maxCount * 2;
   const c = [0, 0, 0, 0, 0];
-  let y = startY;
-  while (y >= 0 && dark(y) && c[2] <= limit) {
+  let i = start;
+  while (i >= 0 && dark(i) && c[2] <= limit) {
     c[2]++;
-    y--;
+    i--;
   }
-  if (y < 0 || c[2] > limit) return null;
-  while (y >= 0 && !dark(y) && c[1] <= maxCount) {
+  if (i < 0 || c[2] > limit) return null;
+  while (i >= 0 && !dark(i) && c[1] <= maxCount) {
     c[1]++;
-    y--;
+    i--;
   }
-  if (y < 0 || c[1] > maxCount) return null;
-  while (y >= 0 && dark(y) && c[0] <= maxCount) {
+  if (i < 0 || c[1] > maxCount) return null;
+  while (i >= 0 && dark(i) && c[0] <= maxCount) {
     c[0]++;
-    y--;
+    i--;
   }
   if (c[0] > maxCount) return null;
 
-  y = startY + 1;
-  while (y < height && dark(y) && c[2] <= limit) {
+  i = start + 1;
+  while (i < length && dark(i) && c[2] <= limit) {
     c[2]++;
-    y++;
+    i++;
   }
-  if (y === height || c[2] > limit) return null;
-  while (y < height && !dark(y) && c[3] < maxCount) {
+  if (i === length || c[2] > limit) return null;
+  while (i < length && !dark(i) && c[3] < maxCount) {
     c[3]++;
-    y++;
+    i++;
   }
-  if (y === height || c[3] >= maxCount) return null;
-  while (y < height && dark(y) && c[4] < maxCount) {
+  if (i === length || c[3] >= maxCount) return null;
+  while (i < length && dark(i) && c[4] < maxCount) {
     c[4]++;
-    y++;
+    i++;
   }
   if (c[4] >= maxCount) return null;
 
   const total = c[0] + c[1] + c[2] + c[3] + c[4];
   if (5 * Math.abs(total - originalTotal) >= 2 * originalTotal) return null;
-  return matchesRatio(c) ? centerFromEnd(c, y) : null;
-}
-
-/** Same as crossCheckVertical, along the row `y`. Returns the centre and width, or null. */
-function crossCheckHorizontal({ width, bits }, startX, y, maxCount, originalTotal) {
-  const row = y * width;
-  const dark = (x) => bits[row + x] === 1;
-  const limit = maxCount * 2;
-  const c = [0, 0, 0, 0, 0];
-  let x = startX;
-  while (x >= 0 && dark(x) && c[2] <= limit) {
-    c[2]++;
-    x--;
-  }
-  if (x < 0 || c[2] > limit) return null;
-  while (x >= 0 && !dark(x) && c[1] <= maxCount) {
-    c[1]++;
-    x--;
-  }
-  if (x < 0 || c[1] > maxCount) return null;
-  while (x >= 0 && dark(x) && c[0] <= maxCount) {
-    c[0]++;
-    x--;
-  }
-  if (c[0] > maxCount) return null;
-
-  x = startX + 1;
-  while (x < width && dark(x) && c[2] <= limit) {
-    c[2]++;
-    x++;
-  }
-  if (x === width || c[2] > limit) return null;
-  while (x < width && !dark(x) && c[3] < maxCount) {
-    c[3]++;
-    x++;
-  }
-  if (x === width || c[3] >= maxCount) return null;
-  while (x < width && dark(x) && c[4] < maxCount) {
-    c[4]++;
-    x++;
-  }
-  if (c[4] >= maxCount) return null;
-
-  const total = c[0] + c[1] + c[2] + c[3] + c[4];
-  if (5 * Math.abs(total - originalTotal) >= 2 * originalTotal) return null;
-  return matchesRatio(c) ? { x: centerFromEnd(c, x), total } : null;
+  return matchesRatio(c) ? { center: centerFromEnd(c, i), total } : null;
 }
 
 /**
@@ -153,11 +108,14 @@ export function findFinderPatterns(bitmap) {
   const handle = (y, endX) => {
     const total = counts[0] + counts[1] + counts[2] + counts[3] + counts[4];
     const centerX = centerFromEnd(counts, endX);
-    const centerY = crossCheckVertical(bitmap, Math.floor(centerX), y, counts[2], total);
-    if (centerY === null) return;
-    const refined = crossCheckHorizontal(bitmap, Math.floor(centerX), Math.floor(centerY), counts[2], total);
+    const col = Math.floor(centerX);
+    const vertical = crossCheck((i) => bits[i * width + col] === 1, height, y, counts[2], total);
+    if (vertical === null) return;
+    const centerY = vertical.center;
+    const row = Math.floor(centerY) * width;
+    const refined = crossCheck((i) => bits[row + i] === 1, width, col, counts[2], total);
     if (refined === null) return;
-    const { x: refinedX } = refined;
+    const refinedX = refined.center;
     // Off-centre rows measure a shorter chord through a circular finder.
     const moduleSize = refined.total / 7;
     for (const c of candidates) {
