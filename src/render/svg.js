@@ -16,11 +16,7 @@
  */
 import { parseColor, checkRenderOptions } from './color.js';
 import { normalizeStyle, buildShapes, gradientBox } from './style.js';
-import { encodeBase64 } from './base64.js';
-import { embedSvgLogo } from './svg-sanitize.js';
-
-/** Format a coordinate: at most 3 decimals, no trailing zeros. */
-const fmt = (n) => String(Number(n.toFixed(3)));
+import { embedSvgLogo, fmt, imageElement } from './svg-sanitize.js';
 
 /**
  * @param {boolean[][]} matrix
@@ -60,14 +56,7 @@ function logoMarkup(logo, margin) {
     lines.push(`  <rect x="${col + margin}" y="${row + margin}" width="${cols}" height="${rows}" fill="${parseColor(logo.bg).hex}"/>`);
   }
   const box = { x: logo.box.x + margin, y: logo.box.y + margin, w: logo.box.w, h: logo.box.h };
-  if (logo.png) {
-    lines.push(
-      `  <image href="data:image/png;base64,${encodeBase64(logo.png)}" x="${fmt(box.x)}" y="${fmt(box.y)}" ` +
-        `width="${fmt(box.w)}" height="${fmt(box.h)}" preserveAspectRatio="xMidYMid meet"/>`,
-    );
-  } else {
-    lines.push(`  ${embedSvgLogo(logo.svg, box)}`);
-  }
+  lines.push(`  ${logo.png ? imageElement('image/png', logo.png, box) : embedSvgLogo(logo.svg, box)}`);
   return lines;
 }
 

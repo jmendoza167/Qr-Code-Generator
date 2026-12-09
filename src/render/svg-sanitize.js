@@ -33,9 +33,24 @@
  * original's remaining attributes (fill, stroke, class...), cleaned like any
  * other, because the drawing inherits them.
  */
-import { encodeBase64 } from './base64.js';
+/** Format a coordinate: at most 3 decimals, no trailing zeros. */
+export const fmt = (n) => String(Number(n.toFixed(3)));
 
-const fmt = (n) => String(Number(n.toFixed(3)));
+/** Bytes per String.fromCharCode call: spreading a whole multi-MB logo would overflow the stack. */
+const CHUNK = 0x8000;
+
+/**
+ * An <image> that embeds `bytes` as a base64 data URI, placed at `box` and
+ * letter-boxed to keep its aspect ratio.
+ */
+export function imageElement(mime, bytes, box) {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += CHUNK) binary += String.fromCharCode(...Array.prototype.slice.call(bytes, i, i + CHUNK));
+  return (
+    `<image href="data:${mime};base64,${btoa(binary)}" x="${fmt(box.x)}" y="${fmt(box.y)}" ` +
+    `width="${fmt(box.w)}" height="${fmt(box.h)}" preserveAspectRatio="xMidYMid meet"/>`
+  );
+}
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const XLINK_NS = 'http://www.w3.org/1999/xlink';
@@ -384,9 +399,5 @@ export function standaloneSvgLogo(markup) {
  * part of the outer document.
  */
 export function embedSvgLogo(markup, box) {
-  const bytes = new TextEncoder().encode(standaloneSvgLogo(markup));
-  return (
-    `<image href="data:image/svg+xml;base64,${encodeBase64(bytes)}" x="${fmt(box.x)}" y="${fmt(box.y)}" ` +
-    `width="${fmt(box.w)}" height="${fmt(box.h)}" preserveAspectRatio="xMidYMid meet"/>`
-  );
+  return imageElement('image/svg+xml', new TextEncoder().encode(standaloneSvgLogo(markup)), box);
 }

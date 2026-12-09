@@ -7,7 +7,7 @@ import { renderPng, rasterize } from '../src/render/png.js';
 import { normalizeStyle } from '../src/render/style.js';
 import { renderSvg } from '../src/render/svg.js';
 import { decodePng } from '../src/render/png-decode.js';
-import { encodeBase64 } from '../src/render/base64.js';
+import { imageElement } from '../src/render/svg-sanitize.js';
 import { buildWifiPayload } from '../src/presets/wifi.js';
 import { buildVCard } from '../src/presets/vcard.js';
 import { decodeRgba } from './helpers/decode.js';
@@ -28,11 +28,19 @@ function roundTrip(text, { sizePercent = 20, ecc = 'H', scale = 5, ...style } = 
 }
 
 describe('base64', () => {
-  test('matches Buffer.toString("base64") including padding cases', () => {
+  const href = (bytes) => /href="data:x;base64,([^"]*)"/.exec(imageElement('x', bytes, { x: 0, y: 0, w: 1, h: 1 }))[1];
+  test('matches Buffer.toString("base64") including padding cases and chunk boundaries', () => {
     for (const s of ['', 'f', 'fo', 'foo', 'foob', 'fooba', 'foobar']) {
-      assert.equal(encodeBase64(Buffer.from(s)), Buffer.from(s).toString('base64'));
+      assert.equal(href(Buffer.from(s)), Buffer.from(s).toString('base64'));
     }
-    assert.equal(encodeBase64(logoPngBuffer), logoPngBuffer.toString('base64'));
+    assert.equal(href(logoPngBuffer), logoPngBuffer.toString('base64'));
+    // Lengths around the 32 KiB chunk size, as a Buffer, a Uint8Array and a plain array.
+    for (const n of [0x8000 - 1, 0x8000, 0x8000 + 1, 3 * 0x8000 + 2]) {
+      const bytes = Buffer.from(Array.from({ length: n }, (_, i) => (i * 131 + 7) & 255));
+      assert.equal(href(bytes), bytes.toString('base64'));
+      assert.equal(href(new Uint8Array(bytes)), bytes.toString('base64'));
+      assert.equal(href([...bytes]), bytes.toString('base64'));
+    }
   });
 });
 
