@@ -85,6 +85,13 @@ describe('chooseVersion: smallest version whose capacity fits', () => {
     assert.equal(chooseVersion('hi', 'byte', 'M', { minVersion: 5 }), 5);
     assert.throws(() => chooseVersion('x'.repeat(100), 'byte', 'H', { maxVersion: 3 }), DataTooLongError);
   });
+
+  test('a reversed range is a RangeError, not "data too long"', () => {
+    const reversed = (err) => err instanceof RangeError && !(err instanceof DataTooLongError) && /minVersion 10 is greater than maxVersion 5/.test(err.message);
+    assert.throws(() => chooseVersion('a', 'byte', 'M', { minVersion: 10, maxVersion: 5 }), reversed);
+    assert.throws(() => encode('a', { minVersion: 10, maxVersion: 5 }), reversed);
+    assert.equal(chooseVersion('a', 'byte', 'M', { minVersion: 5, maxVersion: 5 }), 5);
+  });
 });
 
 describe('buildDataCodewords: terminator, bit padding, pad bytes', () => {

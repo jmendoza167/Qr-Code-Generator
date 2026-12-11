@@ -73,10 +73,13 @@ export function encodeData(text, mode, version) {
  * 10 and 27, so the bit length is recomputed per version.
  *
  * @throws {DataTooLongError} if even maxVersion is too small
+ * @throws {RangeError} if minVersion is greater than maxVersion
  */
 export function chooseVersion(text, mode, ecc, { minVersion = MIN_VERSION, maxVersion = MAX_VERSION } = {}) {
   assertVersion(minVersion);
   assertVersion(maxVersion);
+  // Otherwise the loop below never runs and the text is reported as too long.
+  if (minVersion > maxVersion) throw new RangeError(`minVersion ${minVersion} is greater than maxVersion ${maxVersion}`);
   const level = getEccLevel(ecc);
   const count = getUnitCount(text, mode);
   for (let version = minVersion; version <= maxVersion; version++) {
