@@ -109,4 +109,14 @@ describe('styles and the terminal', () => {
   test('no note without style options', () => {
     assert.equal(qrgen(['x', '-m', '0']).stderr, '');
   });
+
+  test('--ascii and --invert with -o say they do not change the file', () => {
+    for (const flag of ['--ascii', '--invert']) {
+      const file = tmp('png');
+      const { status, stderr } = qrgen(['x', '-o', file, flag]);
+      assert.equal(status, 0, stderr);
+      assert.match(stderr, /^Note: --ascii and --invert only apply to the terminal output/, flag);
+    }
+    assert.equal(qrgen(['x', '-o', tmp('png')]).stderr, '');
+  });
 });
