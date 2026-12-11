@@ -340,8 +340,9 @@ export function parseCliArgs(argv) {
 
   let logo = null;
   if (values.logo !== undefined) {
-    const sizePercent = Number(values['logo-size']);
-    if (!(sizePercent > 0 && sizePercent <= MAX_LOGO_SIZE)) {
+    // Plain decimals only: Number() would also take " 1e1 ", "0x10" and "0.5".
+    const sizePercent = /^\d+(?:\.\d+)?$/.test(values['logo-size']) ? Number(values['logo-size']) : NaN;
+    if (!(sizePercent >= 1 && sizePercent <= MAX_LOGO_SIZE)) {
       throw new UsageError(`--logo-size must be between 1 and ${MAX_LOGO_SIZE} (percent of the code width), got ${JSON.stringify(values['logo-size'])}`);
     }
     let bg;

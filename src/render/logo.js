@@ -76,7 +76,7 @@ export function protectedModules(version, { isFunction } = createMatrix(version)
  * @throws {NoRoomForLogoError} when a centred logo cannot fit within the placement limits
  */
 export function planLogo(matrix, { sizePercent = DEFAULT_LOGO_SIZE, padding = DEFAULT_LOGO_PADDING, aspect = 1 } = {}) {
-  if (!(typeof sizePercent === 'number' && sizePercent > 0 && sizePercent <= MAX_LOGO_SIZE)) {
+  if (!(typeof sizePercent === 'number' && sizePercent >= 1 && sizePercent <= MAX_LOGO_SIZE)) {
     throw new RangeError(`logo size must be between 1 and ${MAX_LOGO_SIZE} percent of the code width, got ${sizePercent}`);
   }
   if (!Number.isInteger(padding) || padding < 0) throw new RangeError(`logo padding must be a whole number of modules >= 0, got ${padding}`);

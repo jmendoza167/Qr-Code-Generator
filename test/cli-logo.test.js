@@ -147,6 +147,18 @@ describe('--logo errors and notes', () => {
     assert.match(stderr, /30/);
   });
 
+  test('logo sizes the message calls invalid are rejected, plain decimals are accepted', () => {
+    for (const size of ['0.5', '0', ' 20 ', '1e1', '0x10', '', '20%']) {
+      const { status, stderr } = qrgen(['x', '-o', tmp('png'), '--logo', logoPng, '--logo-size', size]);
+      assert.equal(status, 2, JSON.stringify(size));
+      assert.match(stderr, /--logo-size must be between 1 and 30/, JSON.stringify(size));
+    }
+    for (const size of ['1', '22.5', '30']) {
+      const { status, stderr } = qrgen(['x', '-o', tmp('png'), '--logo', logoPng, '--logo-size', size]);
+      assert.equal(status, 0, `${size}: ${stderr}`);
+    }
+  });
+
   test('bad padding or background colour', () => {
     assert.equal(qrgen(['x', '-o', tmp('png'), '--logo', logoPng, '--logo-padding', '-1']).status, 2);
     assert.equal(qrgen(['x', '-o', tmp('png'), '--logo', logoPng, '--logo-bg', 'yellow']).status, 2);
