@@ -123,6 +123,12 @@ describe('inspectUrl: http, credentials and hosts', () => {
     assert.equal(ids('https://example.com/path?email=a@b.com').includes('url-credentials'), false, '@ in the query is fine');
   });
 
+  test('the credentials detail quotes the username, and makes sense without one', () => {
+    const detail = (raw) => inspectUrl(raw).find((f) => f.id === 'url-credentials').detail;
+    assert.match(detail('https://paypal.com@evil.example/'), /^"paypal\.com" is a username.*evil\.example/);
+    assert.equal(detail('https://:pw@example.com/'), 'The text before "@" is a password, not the site: the link really goes to example.com.');
+  });
+
   test('IP address hosts in dotted, decimal, hex and octal forms are medium', () => {
     for (const raw of ['http://192.168.1.1/', 'http://3232235777/', 'http://0xC0A80101/', 'http://0300.0250.0001.0001/', 'http://[2001:db8::1]/', 'https://[::1]:8443/']) {
       assert.equal(severity(raw, 'url-ip-host'), 'medium', raw);
