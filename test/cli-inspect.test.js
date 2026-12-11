@@ -184,6 +184,7 @@ describe('qrgen inspect: errors exit 1', () => {
     const notPng = await inspectInProcess([join(dir, 'not-a.png')]);
     assert.equal(notPng.status, EXIT_ERROR);
     assert.match(notPng.stderr, /not a PNG/);
+    assert.doesNotMatch(notPng.stderr, /logo/i, 'the PNG reader is shared with --logo; inspect must not talk about a logo');
     const missing = await inspectInProcess([join(dir, 'missing.png')]);
     assert.equal(missing.status, EXIT_ERROR);
     assert.match(missing.stderr, /missing\.png/);
