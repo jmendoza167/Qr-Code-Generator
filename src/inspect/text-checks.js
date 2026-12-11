@@ -11,6 +11,13 @@ import { finding } from './url-checks.js';
 const BIDI_RE = new RegExp('[\\u202a-\\u202e\\u2066-\\u2069]', 'g');
 /** C0 and C1 control characters except tab, line feed and carriage return. */
 const CONTROL_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g;
+/**
+ * Characters that display as nothing: soft hyphen, Mongolian vowel separator,
+ * zero-width space, line/paragraph separators, word joiner and the invisible
+ * operators, and the BOM away from the start. ZWJ, ZWNJ and the LRM/RLM marks
+ * are left out: emoji sequences and right-to-left text use them every day.
+ */
+const INVISIBLE_RE = /[\u00ad\u180e\u200b\u2028\u2029\u2060-\u2064]|(?!^)\ufeff/g;
 
 /**
  * @param {string} text
@@ -37,6 +44,17 @@ export function inspectText(text) {
         'medium',
         'Control characters in the content',
         `${control.length} control character${control.length === 1 ? '' : 's'} (such as ESC) that a terminal or app may interpret instead of display.`,
+      ),
+    );
+  }
+  const invisible = text.match(INVISIBLE_RE);
+  if (invisible) {
+    findings.push(
+      finding(
+        'text-invisible',
+        'low',
+        'Invisible characters in the content',
+        `${invisible.length} character${invisible.length === 1 ? '' : 's'} that take no space on screen (such as a zero-width space), so the text holds more than it shows.`,
       ),
     );
   }
