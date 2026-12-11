@@ -143,3 +143,19 @@ describe('vCard URL is escaped as a URI, not as text', () => {
     assert.doesNotMatch(buildVCard({ name: 'X Y' }), /URL/);
   });
 });
+
+describe('buildVCard: control characters', () => {
+  test('are refused in every text field, like the Wi-Fi preset (qrgen inspect would flag them)', () => {
+    for (const ch of ['\x00', '\x07', '\x1b', '\x7f', '\x85', ' ', ' ']) {
+      for (const fields of [{ name: `A${ch}B` }, { phones: [`+1${ch}5`] }, { emails: [`a${ch}@b.co`] }, { org: ch }, { title: ch }, { address: ch }, { note: `hi${ch}there` }]) {
+        assert.throws(() => buildVCard({ name: 'X Y', ...fields }), (err) => err instanceof RangeError && /contact \w+ contains a control character/.test(err.message), JSON.stringify(fields));
+      }
+    }
+  });
+
+  test('line breaks and tabs are still accepted and escaped', () => {
+    const card = buildVCard({ name: 'X Y', note: 'line one\r\nline two\tend', address: 'Street 1\nCity' });
+    assert.match(card, /\r\nNOTE:line one\\nline two\tend\r\n/);
+    assert.match(card, /\r\nADR:;;Street 1\\nCity;;;;\r\n/);
+  });
+});

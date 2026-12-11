@@ -7,6 +7,7 @@
  * escapeVCardUri). The N (structured name) field is
  * Family;Given;Additional;Prefix;Suffix, and FN is the display name.
  */
+import { assertNoControlCharacters } from './control-characters.js';
 
 /** Escape a text value for use inside a property. */
 export function escapeVCardText(value) {
@@ -67,6 +68,16 @@ const nonEmpty = (list) => (list ?? []).map((v) => (v == null ? '' : String(v).t
 export function buildVCard({ name, phones, emails, org, title, url, address, note } = {}) {
   const displayName = typeof name === 'string' ? name.trim() : '';
   if (displayName.length === 0) throw new RangeError('A contact name is required');
+  // Line breaks are escaped below; any other control character is refused. The URL is percent-encoded instead.
+  const check = (field, value) => {
+    if (typeof value === 'string') assertNoControlCharacters(`contact ${field}`, value, { allowLineBreaks: true });
+  };
+  const phoneList = nonEmpty(phones);
+  const emailList = nonEmpty(emails);
+  check('name', displayName);
+  for (const phone of phoneList) check('phone', phone);
+  for (const email of emailList) check('email', email);
+  for (const [field, value] of Object.entries({ org, title, address, note })) check(field, value);
   const { given, family } = splitName(displayName);
 
   const lines = ['BEGIN:VCARD', 'VERSION:3.0'];
@@ -77,8 +88,8 @@ export function buildVCard({ name, phones, emails, org, title, url, address, not
   };
   text('ORG', org);
   text('TITLE', title);
-  for (const phone of nonEmpty(phones)) lines.push(`TEL:${escapeVCardText(phone)}`);
-  for (const email of nonEmpty(emails)) lines.push(`EMAIL:${escapeVCardText(email)}`);
+  for (const phone of phoneList) lines.push(`TEL:${escapeVCardText(phone)}`);
+  for (const email of emailList) lines.push(`EMAIL:${escapeVCardText(email)}`);
   if (typeof url === 'string' && url.trim().length > 0) lines.push(`URL:${escapeVCardUri(url)}`);
   if (typeof address === 'string' && address.trim().length > 0) {
     lines.push(`ADR:;;${escapeVCardText(address.trim())};;;;`);
