@@ -74,6 +74,7 @@ describe('planLogo: geometry', () => {
     const m = matrixForVersion(5);
     assert.throws(() => planLogo(m, { sizePercent: 31 }), /30/);
     assert.throws(() => planLogo(m, { sizePercent: 0 }), RangeError);
+    assert.throws(() => planLogo(m, { sizePercent: 0.5 }), /between 1 and 30/);
     assert.throws(() => planLogo(m, { padding: -1 }), /padding/);
     assert.throws(() => planLogo(m, { aspect: 0 }), /aspect/);
   });
