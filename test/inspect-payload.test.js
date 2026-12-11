@@ -64,6 +64,18 @@ describe('classifyPayload', () => {
 });
 
 describe('inspectText: control and bidi characters', () => {
+  test('invisible characters are low; ZWJ, ZWNJ, LRM/RLM and a leading BOM are not flagged', () => {
+    for (const ch of ['­', '᠎', '​', ' ', ' ', '⁠', '⁤', '﻿']) {
+      const hit = inspectText(`Call me${ch} ok`).find((f) => f.id === 'text-invisible');
+      assert.equal(hit?.severity, 'low', JSON.stringify(ch));
+    }
+    assert.match(inspectText('a​​b').find((f) => f.id === 'text-invisible').detail, /^2 characters/);
+    for (const text of ['﻿hello', 'family \u{1F468}‍\u{1F469}', 'a‌b', 'x‎y‏']) {
+      assert.equal(inspectText(text).find((f) => f.id === 'text-invisible'), undefined, JSON.stringify(text));
+    }
+    assert.equal(inspectPayload('Call me​ ok').verdict, 'low');
+  });
+
   test('bidi overrides are high, other control characters are medium', () => {
     assert.equal(inspectText('abc‮def').find((f) => f.id === 'text-bidi')?.severity, 'high');
     assert.equal(inspectText('abc⁦def⁩').find((f) => f.id === 'text-bidi')?.severity, 'high');
