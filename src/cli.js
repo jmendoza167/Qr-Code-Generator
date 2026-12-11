@@ -101,8 +101,8 @@ const OUTPUT_OPTIONS_HELP = `Output options (all commands):
   -m, --margin <n>      Quiet zone in modules (default: 4, max 100)
       --fg <hex>        Foreground colour for PNG/SVG (default: #000000)
       --bg <hex>        Background colour for PNG/SVG (default: #ffffff)
-      --ascii           Print with "##" instead of Unicode half blocks
-      --invert          Swap dark and light in the terminal output
+      --ascii           Print with "##" instead of half blocks (terminal only)
+      --invert          Swap dark and light (terminal only)
       --info            Also print version, mode, ECC level and mask
   -h, --help            Show this help
   -v, --version         Show the version number
@@ -614,6 +614,9 @@ export async function run(argv, { stdin = process.stdin, stdout = process.stdout
 
     let qr;
     if (args.output) {
+      if (args.ascii || args.invert) {
+        stderr.write('Note: --ascii and --invert only apply to the terminal output; the saved file is not affected.\n');
+      }
       for (const warning of checkContrast(args.style)) say(stderr, `Warning: ${warning}`);
       const renderOptions = {
         scale: args.scale,
