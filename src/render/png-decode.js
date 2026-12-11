@@ -1,7 +1,9 @@
 /**
  * Minimal PNG decoder (Node only: uses zlib to inflate). Enough to read the
- * logo files people are likely to have: 8-bit grayscale, grayscale+alpha,
- * RGB, RGBA and palette images (1/2/4/8-bit), non-interlaced, optional tRNS.
+ * logos and QR images people are likely to have: 8-bit grayscale,
+ * grayscale+alpha, RGB, RGBA and palette images (1/2/4/8-bit),
+ * non-interlaced, optional tRNS. It serves both the --logo option and
+ * `qrgen inspect`, so its messages talk about "the image", never "the logo".
  *
  * PNG stores each scanline behind a one-byte *filter type* that tells the
  * decoder how the row was predicted from its neighbours (none, left byte,
@@ -34,10 +36,10 @@ const CHANNELS = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
 export function decodePng(bytes) {
   const buf = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
-    throw new PngDecodeError('JPEG images are not supported: convert the logo to PNG first');
+    throw new PngDecodeError('JPEG images are not supported: convert the image to PNG first');
   }
   if (buf.length < 8 || SIGNATURE.some((b, i) => buf[i] !== b)) {
-    throw new PngDecodeError('The logo is not a PNG file (use a PNG, or an SVG when saving as .svg)');
+    throw new PngDecodeError('The file is not a PNG image');
   }
 
   let header = null;
@@ -71,20 +73,20 @@ export function decodePng(bytes) {
     else if (type === 'IEND') break;
     pos = end + 4;
   }
-  if (!header) throw new PngDecodeError('The logo is not a PNG file (missing IHDR)');
+  if (!header) throw new PngDecodeError('The file is not a PNG image (missing IHDR)');
 
   const { width, height, bitDepth, colorType, interlace } = header;
   // Size checks come first, before any memory is allocated for the pixels.
   if (width === 0 || height === 0) {
-    throw new PngDecodeError(`The logo PNG has no pixels (its size is ${width}x${height})`);
+    throw new PngDecodeError(`The PNG image has no pixels (its size is ${width}x${height})`);
   }
   if (width > MAX_IMAGE_DIMENSION || height > MAX_IMAGE_DIMENSION || width * height > MAX_IMAGE_PIXELS) {
     throw new PngDecodeError(
-      `The logo PNG is too large (${width}x${height}): the limit is ${MAX_IMAGE_DIMENSION}x${MAX_IMAGE_DIMENSION} pixels. Resize it first`,
+      `The PNG image is too large (${width}x${height}): the limit is ${MAX_IMAGE_DIMENSION}x${MAX_IMAGE_DIMENSION} pixels. Resize it first`,
     );
   }
-  if (interlace !== 0) throw new PngDecodeError('Interlaced PNGs are not supported: re-save the logo without interlacing (Adam7)');
-  if (bitDepth === 16) throw new PngDecodeError('16-bit PNGs are not supported: re-save the logo as 8-bit');
+  if (interlace !== 0) throw new PngDecodeError('Interlaced PNGs are not supported: re-save the image without interlacing (Adam7)');
+  if (bitDepth === 16) throw new PngDecodeError('16-bit PNGs are not supported: re-save the image as 8-bit');
   const channels = CHANNELS[colorType];
   const depthOk = colorType === 3 ? [1, 2, 4, 8].includes(bitDepth) : bitDepth === 8;
   if (!channels || !depthOk) {
