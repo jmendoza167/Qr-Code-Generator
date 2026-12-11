@@ -558,6 +558,7 @@ async function runInspect(argv, { stdout, stderr }) {
     return EXIT_OK;
   }
   if (values.text !== undefined && positionals.length > 0) return fail(new UsageError('Give either an image file or --text, not both'));
+  if (values.text === '') return fail(new UsageError('--text is empty: give the payload to analyse'));
   if (values.text === undefined && positionals.length !== 1) {
     return fail(new UsageError(positionals.length === 0 ? 'Expected an image file or --text "<payload>"' : `Expected one image file but got ${positionals.length}`));
   }

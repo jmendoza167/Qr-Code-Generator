@@ -191,7 +191,7 @@ describe('qrgen inspect: errors exit 1', () => {
   });
 
   test('usage mistakes exit 1 (so that 2 always means suspicious)', async () => {
-    for (const args of [[], ['--text'], ['a.png', 'b.png'], ['--bogus'], ['--text', 'x', join(dir, 'benign.png')]]) {
+    for (const args of [[], ['--text'], ['--text', ''], ['a.png', 'b.png'], ['--bogus'], ['--text', 'x', join(dir, 'benign.png')]]) {
       const { status, stderr } = await inspectInProcess(args);
       assert.equal(status, EXIT_ERROR, JSON.stringify(args));
       assert.match(stderr, /qrgen inspect/);
