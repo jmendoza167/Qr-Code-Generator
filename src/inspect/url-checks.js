@@ -393,15 +393,11 @@ export function inspectUrl(raw, where = 'payload') {
 
   if (url.username !== '' || url.password !== '') {
     const fake = decodeForDisplay(url.username);
-    findings.push(
-      finding(
-        'url-credentials',
-        'high',
-        'Fake host before @',
-        `"${fake}" is a username, not the site: the link really goes to ${url.hostname}.`,
-        where,
-      ),
-    );
+    // "https://:secret@host" has a password but no username to quote.
+    const detail = fake === ''
+      ? `The text before "@" is a password, not the site: the link really goes to ${url.hostname}.`
+      : `"${fake}" is a username, not the site: the link really goes to ${url.hostname}.`;
+    findings.push(finding('url-credentials', 'high', 'Fake host before @', detail, where));
   }
   if (url.protocol === 'http:') {
     findings.push(finding('url-http', 'low', 'Unencrypted http:// link', 'The connection is not encrypted; anyone on the network can read or alter it.', where));
